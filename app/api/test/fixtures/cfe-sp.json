@@ -1,0 +1,96 @@
+{
+  "code": 200,
+  "code_message": "A requisição foi processada com sucesso.",
+  "errors": [],
+  "header": {
+    "api_version": "v2",
+    "api_version_full": "2.2.41-20261123134759",
+    "product": "Consultas",
+    "service": "sefaz/sp/cfe",
+    "parameters": {
+      "chave": "35251121496296000153590008276317281106135200"
+    },
+    "billable": true,
+    "price": "0.26",
+    "requested_at": "2026-11-23T14:22:52.000-03:00",
+    "elapsed_time_in_milliseconds": 11818
+  },
+  "data_count": 1,
+  "data": [
+    {
+      "chave_acesso": "3525 1121 4962 9600 0153 5900 0827 6317 2811 0613 5200",
+      "consumidor": {
+        "removido": true
+      },
+      "data_hora_emissao": "28/11/2025 - 14:03:49",
+      "emitente": {
+        "cnpj": "21.496.296/0001-53",
+        "inscricao_estadual": "144096013110",
+        "inscricao_municipal": "1",
+        "nome_razao_social": "TRIDENTE COMERCIAL LTDA",
+        "endereco": "RUA PEDRINOPOLIS, Nº 326 - Nao Informado",
+        "bairro": "JARDIM SAO GABRIEL",
+        "cep": "03940-030",
+        "municipio": "SAO PAULO"
+      },
+      "forma_pagamento": "Dinheiro",
+      "normalizado_valor_desconto_acrescimos": 0.0,
+      "normalizado_valor_total": 11.15,
+      "normalizado_valor_total_tributos": 2.07,
+      "normalizado_valor_troco": 0.0,
+      "numero_cfe": "728110",
+      "obs": "",
+      "produtos": [
+        {
+          "item": "1",
+          "codigo": "305891",
+          "descricao": "STEAK PERDIGAO FRANGO 100G",
+          "quantidade": "3,0000",
+          "unidade": "UN",
+          "valor_unitario": "1,69",
+          "valor_tributos": "(0,00)",
+          "valor_total_item": "5,07",
+          "normalizado_valor_total_item": 5.07
+        },
+        {
+          "item": "2",
+          "codigo": "2757896",
+          "descricao": "MOLHO TARANTELLA BOLONHESA 300G",
+          "quantidade": "1,0000",
+          "unidade": "UN",
+          "valor_unitario": "2,99",
+          "valor_tributos": "(0,00)",
+          "valor_total_item": "2,99",
+          "normalizado_valor_total_item": 2.99
+        },
+        {
+          "item": "3",
+          "codigo": "2641300",
+          "descricao": "FLOCO MILHO CUSCUZ DATERRINHA 500",
+          "quantidade": "1,0000",
+          "unidade": "UN",
+          "valor_unitario": "2,99",
+          "valor_tributos": "(0,00)",
+          "valor_total_item": "2,99",
+          "normalizado_valor_total_item": 2.99
+        },
+        {
+          "item": "4",
+          "codigo": "41386",
+          "descricao": "SACOLA ECOLOGICA CINZA 48X55",
+          "quantidade": "1,0000",
+          "unidade": "UN",
+          "valor_unitario": "0,10",
+          "valor_tributos": "(0,00)",
+          "valor_total_item": ",10",
+          "normalizado_valor_total_item": 0.1
+        }
+      ],
+      "sat_numero_serie": "000827631-51",
+      "valor_desconto_acrescimos": "0,00",
+      "valor_total": "11,15",
+      "valor_total_tributos": "2,07",
+      "valor_troco": ""
+    }
+  ]
+}

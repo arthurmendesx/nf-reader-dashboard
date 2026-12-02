@@ -1,0 +1,65 @@
+{
+  "_fixture": "SINTETICA: montada a partir da lista de campos de https://infosimples.com/consultas/apis.json (2026-11-13), nao e resposta real. Trocar por uma resposta real apos a primeira consulta paga do servico.",
+  "code": 200,
+  "code_message": "A requisição foi processada com sucesso.",
+  "header": {
+    "service": "sefaz/mg/nfce-resumida",
+    "billable": true,
+    "price": "0.26"
+  },
+  "data": [
+    {
+      "chave_acesso": "31251111222333000181650010000000021000000020",
+      "destinatario": {
+        "cnpj": "",
+        "cpf": "123.456.789-09",
+        "nome_razao_social": "CONSUMIDOR DE TESTE",
+        "consumidor_final": "Consumidor final",
+        "uf": "MG"
+      },
+      "emitente": {
+        "cnpj": "11.222.333/0001-81",
+        "normalizado_cnpj": "11222333000181",
+        "razao_social": "PADARIA EXEMPLO LTDA",
+        "inscricao_estadual": "123",
+        "uf": "MG"
+      },
+      "nfce": {
+        "data_emissao": "29/11/2025",
+        "modelo": "65",
+        "numero": "2",
+        "serie": "1"
+      },
+      "situacao_atual": "Autorizada",
+      "produtos_servicos": [
+        {
+          "numero": "1",
+          "descricao": "PAO FRANCES KG",
+          "quantidade": "0,6500",
+          "unidade_comercial": "KG",
+          "valor": "7,80",
+          "normalizado_valor": 7.8,
+          "valor_unitario": "12,00",
+          "normalizado_valor_unitario": 12.0
+        },
+        {
+          "numero": "2",
+          "descricao": "CAFE 250G",
+          "quantidade": "1,0000",
+          "unidade_comercial": "UN",
+          "valor": "14,20",
+          "normalizado_valor": 14.2,
+          "valor_unitario": "14,20",
+          "normalizado_valor_unitario": 14.2
+        }
+      ],
+      "valores": {
+        "valor_total_servico": "22,00",
+        "normalizado_valor_total_servico": 22.0,
+        "valor_icms": "0,00",
+        "normalizado_valor_icms": 0.0
+      },
+      "eventos": []
+    }
+  ]
+}

@@ -1,0 +1,263 @@
+{
+  "code": 200,
+  "code_message": "A requisição foi processada com sucesso.",
+  "errors": [],
+  "header": {
+    "api_version": "v2",
+    "api_version_full": "2.2.41-20261123134759",
+    "product": "Consultas",
+    "service": "sefaz/ce/cfe",
+    "parameters": {
+      "chave": "23251104601165000846592300727984751051695663"
+    },
+    "billable": true,
+    "price": "0.26",
+    "requested_at": "2026-11-23T14:26:52.000-03:00",
+    "elapsed_time_in_milliseconds": 12102
+  },
+  "data_count": 1,
+  "data": [
+    {
+      "chave_acesso": "23251104601165000846592300727984751051695663",
+      "consumidor": {
+        "removido": true
+      },
+      "data_hora_emissao": "28/11/2025 13:53:29",
+      "emitente": {
+        "cnpj": "4601165000846",
+        "inscricao_estadual": "61850128",
+        "inscricao_municipal": "",
+        "nome_razao_social": "MWN COMERCIAL DE ALIMENTOS LTDA",
+        "endereco": "AV BEZERRA DE MENEZES, 02450, LOJA 550",
+        "bairro": "SAO GERARDO",
+        "cep": "60325902",
+        "municipio": "FORTALEZA"
+      },
+      "forma_pagamento": "Cartão de Débito",
+      "normalizado_valor_acrescimo": 0.0,
+      "normalizado_valor_desconto": 0.0,
+      "normalizado_valor_total": 117.9,
+      "normalizado_valor_total_tributos": 18.88,
+      "normalizado_valor_troco": 0.0,
+      "numero_cfe": 475105,
+      "observacoes": "7.49.1823697.24002.2",
+      "produtos": [
+        {
+          "item": 1,
+          "codigo": "171",
+          "descricao": "LARANJA PERA kg",
+          "quantidade": 0.7493,
+          "unidade": "KG",
+          "valor_unitario": 3.59,
+          "valor_tributos": 0.6,
+          "valor_total_item": 2.6925,
+          "normalizado_valor_total_item": 2.6925
+        },
+        {
+          "item": 2,
+          "codigo": "162",
+          "descricao": "BANANA PRATA kg",
+          "quantidade": 0.7997,
+          "unidade": "KG",
+          "valor_unitario": 6.59,
+          "valor_tributos": 1.17,
+          "valor_total_item": 5.272,
+          "normalizado_valor_total_item": 5.272
+        },
+        {
+          "item": 3,
+          "codigo": "164",
+          "descricao": "BATATA DOCE kg",
+          "quantidade": 0.6798,
+          "unidade": "KG",
+          "valor_unitario": 5.59,
+          "valor_tributos": 0.16,
+          "valor_total_item": 3.8012,
+          "normalizado_valor_total_item": 3.8012
+        },
+        {
+          "item": 4,
+          "codigo": "516",
+          "descricao": "PAO CARIOQUINHA LAGOA kg ASSADO",
+          "quantidade": 0.2218,
+          "unidade": "KG",
+          "valor_unitario": 22.99,
+          "valor_tributos": 1.6,
+          "valor_total_item": 5.0578,
+          "normalizado_valor_total_item": 5.0578
+        },
+        {
+          "item": 5,
+          "codigo": "54709",
+          "descricao": "TAMARA SECA 200G",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 7.19,
+          "valor_tributos": 0.83,
+          "valor_total_item": 7.19,
+          "normalizado_valor_total_item": 7.19
+        },
+        {
+          "item": 6,
+          "codigo": "36127",
+          "descricao": "TORRADA FORTALEZA 142G MULTIGRAOS",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 6.19,
+          "valor_tributos": 1.95,
+          "valor_total_item": 6.19,
+          "normalizado_valor_total_item": 6.19
+        },
+        {
+          "item": 7,
+          "codigo": "68718",
+          "descricao": "CR DE LEITE BETANIA 200G LEVISSIMO",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 2.89,
+          "valor_tributos": 0.08,
+          "valor_total_item": 2.89,
+          "normalizado_valor_total_item": 2.89
+        },
+        {
+          "item": 8,
+          "codigo": "8187",
+          "descricao": "LEITE COND MOCA 395G TP",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 9.99,
+          "valor_tributos": 0.25,
+          "valor_total_item": 9.99,
+          "normalizado_valor_total_item": 9.99
+        },
+        {
+          "item": 9,
+          "codigo": "1267",
+          "descricao": "QUEIJO COALHO kg",
+          "quantidade": 0.18,
+          "unidade": "KG",
+          "valor_unitario": 39.99,
+          "valor_tributos": 0.21,
+          "valor_total_item": 7.1982,
+          "normalizado_valor_total_item": 7.1982
+        },
+        {
+          "item": 10,
+          "codigo": "42456",
+          "descricao": "BISC PIRAQUE SALGADO 138G ORIGINAL",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 4.69,
+          "valor_tributos": 1.48,
+          "valor_total_item": 4.69,
+          "normalizado_valor_total_item": 4.69
+        },
+        {
+          "item": 11,
+          "codigo": "42456",
+          "descricao": "BISC PIRAQUE SALGADO 138G ORIGINAL",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 4.69,
+          "valor_tributos": 1.48,
+          "valor_total_item": 4.69,
+          "normalizado_valor_total_item": 4.69
+        },
+        {
+          "item": 12,
+          "codigo": "5958",
+          "descricao": "FEIJAO TIO MARCIO 1kg CORDA TIPO-1",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 4.49,
+          "valor_tributos": 0.19,
+          "valor_total_item": 4.49,
+          "normalizado_valor_total_item": 4.49
+        },
+        {
+          "item": 13,
+          "codigo": "23518",
+          "descricao": "LAVA LOUCAS UNO 500ML NEUTRO",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 1.69,
+          "valor_tributos": 0.58,
+          "valor_total_item": 1.69,
+          "normalizado_valor_total_item": 1.69
+        },
+        {
+          "item": 14,
+          "codigo": "23521",
+          "descricao": "LAVA LOUCAS UNO 500ML MACA",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 1.69,
+          "valor_tributos": 0.58,
+          "valor_total_item": 1.69,
+          "normalizado_valor_total_item": 1.69
+        },
+        {
+          "item": 15,
+          "codigo": "50609",
+          "descricao": "ALIM GATO NHAC PEIXE kg",
+          "quantidade": 1.08,
+          "unidade": "KG",
+          "valor_unitario": 17.99,
+          "valor_tributos": 4.7,
+          "valor_total_item": 19.4292,
+          "normalizado_valor_total_item": 19.4292
+        },
+        {
+          "item": 16,
+          "codigo": "56078",
+          "descricao": "PAPEL HIG NOBLE 12UND FOLHA DUPLA",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 15.39,
+          "valor_tributos": 1.51,
+          "valor_total_item": 15.39,
+          "normalizado_valor_total_item": 15.39
+        },
+        {
+          "item": 17,
+          "codigo": "56078",
+          "descricao": "PAPEL HIG NOBLE 12UND FOLHA DUPLA",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 15.39,
+          "valor_tributos": 1.51,
+          "valor_total_item": 15.39,
+          "normalizado_valor_total_item": 15.39
+        },
+        {
+          "item": 18,
+          "codigo": "52573",
+          "descricao": "LAVA ROUPAS BRILHANTE PO 800G SC LIMPEZA TOTAL",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 14.29,
+          "valor_tributos": 0.0,
+          "valor_total_item": 14.29,
+          "normalizado_valor_total_item": 14.29
+        },
+        {
+          "item": 19,
+          "codigo": "52573",
+          "descricao": "LAVA ROUPAS BRILHANTE PO 800G SC LIMPEZA TOTAL",
+          "quantidade": 1.0,
+          "unidade": "UN",
+          "valor_unitario": 14.29,
+          "valor_tributos": 0.0,
+          "valor_total_item": 14.29,
+          "normalizado_valor_total_item": 14.29
+        }
+      ],
+      "sat_numero_serie": "230072798",
+      "valor_acrescimo": 0.0,
+      "valor_desconto": 0.0,
+      "valor_total": 117.9,
+      "valor_total_tributos": 18.88,
+      "valor_troco": 0.0
+    }
+  ]
+}

@@ -1,0 +1,258 @@
+{
+  "code": 200,
+  "code_message": "A requisição foi processada com sucesso.",
+  "errors": [],
+  "header": {
+    "api_version": "v2",
+    "api_version_full": "2.2.41-20261123134759",
+    "product": "Consultas",
+    "service": "sefaz/nfce",
+    "parameters": {
+      "nfce": "41251176189406002170651130004078371002797668"
+    },
+    "billable": true,
+    "price": "0.22",
+    "requested_at": "2026-11-23T14:36:41.000-03:00",
+    "elapsed_time_in_milliseconds": 6063
+  },
+  "data_count": 1,
+  "data": [
+    {
+      "cancelada": false,
+      "consumidor": {
+        "removido": true
+      },
+      "emitente": {
+        "cnpj": "76.189.406/0021-70",
+        "endereco": "R NILO PECANHA , 1000 , , BOM RETIRO , Curitiba , PR",
+        "nome_razao_social": "CONDOR SUPER CENTER LTDA"
+      },
+      "formas_pagamento": [
+        {
+          "forma_pagamento": "Cartão de Crédito",
+          "normalizado_valor_pago": 116.42,
+          "valor_pago": "116,42"
+        },
+        {
+          "forma_pagamento": "Troco",
+          "normalizado_valor_pago": 0.0,
+          "valor_pago": "0,00"
+        }
+      ],
+      "informacoes_nota": {
+        "ambiente": "Produção",
+        "chave_acesso": "4125 1176 1894 0600 2170 6511 3000 4078 3710 0279 7668",
+        "data_autorizacao": "29/11/2025",
+        "data_emissao": "29/11/2025",
+        "hora_autorizacao": "20:05:55",
+        "hora_emissao": "20:05:55",
+        "numero": "407837",
+        "protocolo_autorizacao": "141251932604169",
+        "serie": "113",
+        "tipo_emissao": "EMISSÃO NORMAL",
+        "versao_xlst": "2.05",
+        "versao_xml": "4.00"
+      },
+      "mensagem": "<crm>2204477990|159129|21|113</crm>",
+      "normalizado_quantidade_total_items": 17.0,
+      "normalizado_tributos_totais": 2.11,
+      "normalizado_valor_a_pagar": 116.42,
+      "normalizado_valor_desconto": 2.51,
+      "normalizado_valor_total": 118.93,
+      "produtos": [
+        {
+          "codigo": "15989",
+          "nome": "BANANA PRATA KG",
+          "normalizado_quantidade": 1.035,
+          "normalizado_valor_total_produto": 5.16,
+          "normalizado_valor_unitario": 4.99,
+          "quantidade": "1,035",
+          "unidade": "KG",
+          "valor_total_produto": "5,16",
+          "valor_unitario": "4,99"
+        },
+        {
+          "codigo": "112933",
+          "nome": "MASSA NISSIN T.MONICA TOMATE SVE 85G",
+          "normalizado_quantidade": 3.0,
+          "normalizado_valor_total_produto": 8.07,
+          "normalizado_valor_unitario": 2.69,
+          "quantidade": "3",
+          "unidade": "UN",
+          "valor_total_produto": "8,07",
+          "valor_unitario": "2,69"
+        },
+        {
+          "codigo": "1340454",
+          "nome": "RUCULA HIDROPONICA D BERTOLIN",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 3.99,
+          "normalizado_valor_unitario": 3.99,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "3,99",
+          "valor_unitario": "3,99"
+        },
+        {
+          "codigo": "1060417",
+          "nome": "TOMATE POMODORO STRAPASSON 501G",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 9.99,
+          "normalizado_valor_unitario": 9.99,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "9,99",
+          "valor_unitario": "9,99"
+        },
+        {
+          "codigo": "187240",
+          "nome": "MANTEIGA BATAVO CSAL 200G TAB.",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 9.49,
+          "normalizado_valor_unitario": 9.49,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "9,49",
+          "valor_unitario": "9,49"
+        },
+        {
+          "codigo": "210072",
+          "nome": "BOMBOM NESTLE ESPECIALIDADES 251G",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 10.89,
+          "normalizado_valor_unitario": 10.89,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "10,89",
+          "valor_unitario": "10,89"
+        },
+        {
+          "codigo": "2121648",
+          "nome": "ESMALTE RISQUE CREM.MENTA LIZA",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 5.99,
+          "normalizado_valor_unitario": 5.99,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "5,99",
+          "valor_unitario": "5,99"
+        },
+        {
+          "codigo": "1751155",
+          "nome": "ESMALTE RISQUE GLITT. GRANULADO ROSE 8ML",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 5.99,
+          "normalizado_valor_unitario": 5.99,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "5,99",
+          "valor_unitario": "5,99"
+        },
+        {
+          "codigo": "17302",
+          "nome": "PEPINO JAPONES KG",
+          "normalizado_quantidade": 0.43,
+          "normalizado_valor_total_produto": 0.85,
+          "normalizado_valor_unitario": 1.97,
+          "quantidade": "0,43",
+          "unidade": "KG",
+          "valor_total_produto": "0,85",
+          "valor_unitario": "1,97"
+        },
+        {
+          "codigo": "2097962",
+          "nome": "PASTILHA TIC-TAC MENTA 14,5G",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 3.49,
+          "normalizado_valor_unitario": 3.49,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "3,49",
+          "valor_unitario": "3,49"
+        },
+        {
+          "codigo": "1311745",
+          "nome": "DROP.S HALLS MRGO 28G",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 2.35,
+          "normalizado_valor_unitario": 2.35,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "2,35",
+          "valor_unitario": "2,35"
+        },
+        {
+          "codigo": "1952829",
+          "nome": "TOMATE GRAPE 500G",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 5.97,
+          "normalizado_valor_unitario": 5.97,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "5,97",
+          "valor_unitario": "5,97"
+        },
+        {
+          "codigo": "15954",
+          "nome": "BANANA CATURRA KG",
+          "normalizado_quantidade": 1.77,
+          "normalizado_valor_total_produto": 8.83,
+          "normalizado_valor_unitario": 4.99,
+          "quantidade": "1,77",
+          "unidade": "KG",
+          "valor_total_produto": "8,83",
+          "valor_unitario": "4,99"
+        },
+        {
+          "codigo": "2182657",
+          "nome": "MIX ALFACE BABY LISA DEGA HORTARIA 200G",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 5.99,
+          "normalizado_valor_unitario": 5.99,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "5,99",
+          "valor_unitario": "5,99"
+        },
+        {
+          "codigo": "1850411",
+          "nome": "CREME TRAT.NATURRE 12 OLEOS 240G",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 15.9,
+          "normalizado_valor_unitario": 15.9,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "15,90",
+          "valor_unitario": "15,9"
+        },
+        {
+          "codigo": "1967132",
+          "nome": "SUCO D.VALLE MAIS MANGA 1L TP",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 7.99,
+          "normalizado_valor_unitario": 7.99,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "7,99",
+          "valor_unitario": "7,99"
+        },
+        {
+          "codigo": "1967132",
+          "nome": "SUCO D.VALLE MAIS MANGA 1L TP",
+          "normalizado_quantidade": 1.0,
+          "normalizado_valor_total_produto": 7.99,
+          "normalizado_valor_unitario": 7.99,
+          "quantidade": "1",
+          "unidade": "UN",
+          "valor_total_produto": "7,99",
+          "valor_unitario": "7,99"
+        }
+      ],
+      "quantidade_total_items": "17",
+      "tributos_totais": "2,11",
+      "valor_a_pagar": "116,42",
+      "valor_desconto": "2,51",
+      "valor_total": "118,93"
+    }
+  ]
+}

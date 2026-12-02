@@ -1,0 +1,54 @@
+import { dynamodbProvider, schema, table } from "../../_database/index.js";
+import {
+  type PurchasedItem,
+  ePurchasedItem,
+} from "../../Panelists/index.js";
+import { eInvoice } from "../schema/index.js";
+
+// DynamoDB transactions take at most 100 operations: the invoice + its items.
+const MAX_ITEMS = 99;
+
+type RedeemParams = {
+  panelistId: number;
+  accessKey: string;
+  items: Omit<PurchasedItem, "panelistId" | "accessKey">[];
+};
+
+export class InvoicesRepository {
+  private db = schema.from(eInvoice);
+
+  // Present when some panelist already redeemed this access key.
+  getInvoice(accessKey: string) {
+    return this.db.get({ accessKey });
+  }
+
+  // Throws TransactionCanceledException when any panelist already redeemed the access key.
+  async redeem({ panelistId, accessKey, items }: RedeemParams) {
+    if (items.length > MAX_ITEMS)
+      throw new Error(`invoice ${accessKey} has more than ${MAX_ITEMS} items`);
+
+    const [invoice, ...purchasedItems] = table.ejectTransactParams([
+      eInvoice.transactCreateParams({ accessKey, panelistId }),
+
+      ...items.map((item) =>
+        ePurchasedItem.transactCreateParams({ ...item, panelistId, accessKey }),
+      ),
+    ]);
+
+    if (!invoice.create) throw new Error("unexpected invoice operation");
+
+    await dynamodbProvider.transaction([
+      {
+        create: {
+          ...invoice.create,
+
+          // The lib types transaction create conditions as `never` (it omits every key),
+          // but sends them: this is what makes the redemption fail on a used key.
+          conditions: [{ operation: "not_exists", property: "_pk" }] as never,
+        },
+      },
+
+      ...purchasedItems,
+    ]);
+  }
+}

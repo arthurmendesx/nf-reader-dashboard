@@ -1,0 +1,90 @@
+{
+  "_fixture": "SINTETICA: montada a partir da lista de campos de https://infosimples.com/consultas/apis.json (2026-11-13), nao e resposta real. Trocar por uma resposta real apos a primeira consulta paga do servico.",
+  "code": 200,
+  "code_message": "A requisição foi processada com sucesso.",
+  "header": {
+    "service": "sefaz/sp/nfce",
+    "billable": true,
+    "price": "0.26"
+  },
+  "data": [
+    {
+      "chave_acesso": "35251111222333000181650010000000011000000019",
+      "normalizado_chave_acesso": "35251111222333000181650010000000011000000019",
+      "numero": "1",
+      "versao_xml": "4.00",
+      "xml_baixado_com_certificado": false,
+      "emitente": {
+        "cnpj": "11.222.333/0001-81",
+        "normalizado_cnpj": "11222333000181",
+        "nome": "MERCADO EXEMPLO LTDA",
+        "nome_fantasia": "EXEMPLO",
+        "uf": "SP"
+      },
+      "destinatario": {
+        "cpf": "123.456.789-09",
+        "normalizado_cpf": "12345678909",
+        "nome": "CONSUMIDOR DE TESTE",
+        "cnpj": ""
+      },
+      "nfe": {
+        "chave_acesso": "35251111222333000181650010000000011000000019",
+        "data_emissao": "28/11/2025 14:03:49-03:00",
+        "modelo": "65",
+        "serie": "1",
+        "numero": "1",
+        "situacao": "Autorizada",
+        "valor_total": "45,80",
+        "normalizado_valor_total": 45.8
+      },
+      "produtos": [
+        {
+          "num": "1",
+          "codigo": "7891",
+          "descricao": "ARROZ TIPO 1 5KG",
+          "ncm": "10063021",
+          "ean_comercial": "7891234567895",
+          "quantidade_comercial": "1,0000",
+          "unidade_comercial": "UN",
+          "valor_unitario_comercial": "28,9000",
+          "valor": "28,90",
+          "normalizado_valor": 28.9
+        },
+        {
+          "num": "2",
+          "codigo": "7892",
+          "descricao": "FEIJAO CARIOCA 1KG",
+          "ncm": "07133319",
+          "ean_comercial": "SEM GTIN",
+          "quantidade_comercial": "2,0000",
+          "unidade_comercial": "UN",
+          "valor_unitario_comercial": "6,4500",
+          "valor": "12,90",
+          "normalizado_valor": 12.9
+        },
+        {
+          "num": "3",
+          "codigo": "15",
+          "descricao": "BANANA PRATA",
+          "ncm": "08039000",
+          "ean_comercial": "",
+          "quantidade_comercial": "0,8100",
+          "unidade_comercial": "KG",
+          "valor_unitario_comercial": "5,0000",
+          "valor": "4,00",
+          "normalizado_valor": 4.0
+        }
+      ],
+      "resumida": {
+        "produtos": [],
+        "valor_total": "45,80"
+      },
+      "totais": {
+        "valor_nfe": "45,80",
+        "normalizado_valor_nfe": 45.8,
+        "valor_produtos": "45,80",
+        "normalizado_valor_produtos": 45.8
+      }
+    }
+  ]
+}

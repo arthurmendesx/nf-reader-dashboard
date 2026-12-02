@@ -1,0 +1,50 @@
+{
+  "_fixture": "SINTETICA: montada a partir da lista de campos de https://infosimples.com/consultas/apis.json (2026-11-13), nao e resposta real. Trocar por uma resposta real apos a primeira consulta paga do servico.",
+  "code": 200,
+  "code_message": "A requisição foi processada com sucesso.",
+  "header": {
+    "service": "sefaz/rr/nfce",
+    "billable": true,
+    "price": "0.26"
+  },
+  "data": [
+    {
+      "cancelada": false,
+      "consumidor": {
+        "removido": true
+      },
+      "emitente": {
+        "cnpj": "11.222.333/0001-81",
+        "nome_razao_social": "LOJA RR LTDA",
+        "endereco": "RUA X"
+      },
+      "formas_pagamento": [
+        {
+          "forma_pagamento": "Dinheiro",
+          "valor_pago": "10,00"
+        }
+      ],
+      "informacoes_nota": {
+        "chave_acesso": "1425 1111 2223 3300 0181 6500 1000 0000 0310 0000 0032",
+        "data_emissao": "30/11/2025",
+        "numero": "3",
+        "serie": "1"
+      },
+      "produtos": [
+        {
+          "codigo": "1",
+          "nome": "AGUA 500ML",
+          "normalizado_quantidade": 2.0,
+          "quantidade": "2,0000",
+          "unidade": "UN",
+          "normalizado_valor_unitario": 5.0,
+          "valor_unitario": "5,00",
+          "normalizado_valor_total_produto": 10.0,
+          "valor_total_produto": "10,00"
+        }
+      ],
+      "normalizado_valor_desconto": 0.0,
+      "valor_pago": "10,00"
+    }
+  ]
+}

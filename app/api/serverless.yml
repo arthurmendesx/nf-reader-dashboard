@@ -1,0 +1,239 @@
+service: nf-tests
+
+plugins:
+  - serverless-localstack
+
+provider:
+  name: aws
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+  stackTags:
+    project: nf-pipeline
+    environment: ${sls:stage}
+
+custom:
+  servicePrefix: ${self:service}-${sls:stage}
+
+  localstack:
+    stages: [local]
+
+  timeInSeconds:
+    FOURTEEN_DAYS: 1209600
+    TWENTY_MINUTES: 1200
+
+resources:
+  Resources:
+    # Same setup as flash-survey's queue: 5 deliveries, then the DLQ.
+    # Locally the consumer is `pnpm pipeline serve` (poller); in AWS it becomes a Lambda with batchSize 1.
+    PipelineQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.servicePrefix}-pipeline-queue
+        MessageRetentionPeriod: ${self:custom.timeInSeconds.FOURTEEN_DAYS}
+        VisibilityTimeout: ${self:custom.timeInSeconds.TWENTY_MINUTES}
+        RedriveAllowPolicy:
+          redrivePermission: denyAll
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt PipelineQueueDLQ.Arn
+          maxReceiveCount: 5
+
+    PipelineQueueDLQ:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: dlq-${self:custom.servicePrefix}-pipeline-queue
+        MessageRetentionPeriod: ${self:custom.timeInSeconds.FOURTEEN_DAYS}
+        VisibilityTimeout: ${self:custom.timeInSeconds.TWENTY_MINUTES}
+        RedriveAllowPolicy:
+          redrivePermission: allowAll
+
+    PhotosBucket:
+      Type: AWS::S3::Bucket
+
+      Properties:
+        BucketName: ${self:custom.servicePrefix}-photos-${aws:accountId}
+
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+
+        BucketEncryption:
+          ServerSideEncryptionConfiguration:
+            - ServerSideEncryptionByDefault:
+                SSEAlgorithm: AES256
+
+        LifecycleConfiguration:
+          Rules:
+            - Id: ExpirePhotosAfter30Days
+              Status: Enabled
+              ExpirationInDays: 30
+            - Id: AbortIncompleteUploads
+              Status: Enabled
+              AbortIncompleteMultipartUpload:
+                DaysAfterInitiation: 1
+
+    NfTable:
+      Type: AWS::DynamoDB::Table
+
+      Properties:
+        TableName: ${self:custom.servicePrefix}-table
+        BillingMode: PAY_PER_REQUEST
+
+        AttributeDefinitions:
+          - AttributeName: _pk
+            AttributeType: S
+          - AttributeName: _sk
+            AttributeType: S
+          - AttributeName: _ih1
+            AttributeType: S
+          - AttributeName: _ir1
+            AttributeType: S
+          - AttributeName: _ih2
+            AttributeType: S
+          - AttributeName: _ir2
+            AttributeType: S
+          - AttributeName: _ih3
+            AttributeType: S
+          - AttributeName: _ir3
+            AttributeType: S
+          - AttributeName: _ih4
+            AttributeType: S
+          - AttributeName: _ir4
+            AttributeType: S
+          - AttributeName: _ih5
+            AttributeType: S
+          - AttributeName: _ir5
+            AttributeType: S
+          - AttributeName: _type
+            AttributeType: S
+          - AttributeName: _timestamp
+            AttributeType: S
+
+        KeySchema:
+          - AttributeName: _pk
+            KeyType: HASH
+          - AttributeName: _sk
+            KeyType: RANGE
+
+        GlobalSecondaryIndexes:
+          - IndexName: Index1
+            KeySchema:
+              - AttributeName: _ih1
+                KeyType: HASH
+              - AttributeName: _ir1
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: Index2
+            KeySchema:
+              - AttributeName: _ih2
+                KeyType: HASH
+              - AttributeName: _ir2
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: Index3
+            KeySchema:
+              - AttributeName: _ih3
+                KeyType: HASH
+              - AttributeName: _ir3
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: Index4
+            KeySchema:
+              - AttributeName: _ih4
+                KeyType: HASH
+              - AttributeName: _ir4
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: Index5
+            KeySchema:
+              - AttributeName: _ih5
+                KeyType: HASH
+              - AttributeName: _ir5
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: TypeIndex
+            KeySchema:
+              - AttributeName: _type
+                KeyType: HASH
+              - AttributeName: _timestamp
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+
+        TimeToLiveSpecification:
+          AttributeName: _expiresOn
+          Enabled: true
+
+    ApiKeysSecret:
+      Type: AWS::SecretsManager::Secret
+      Properties:
+        Name: ${self:custom.servicePrefix}-api-keys
+        Description: "Keys INFOSIMPLES_TOKEN and OPENAI_API_KEY. Created empty; filled outside this file."
+
+    AccessPolicy:
+      Type: AWS::IAM::ManagedPolicy
+      Properties:
+        ManagedPolicyName: ${self:custom.servicePrefix}-access
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource: !GetAtt PhotosBucket.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+              Resource: !Sub "${PhotosBucket.Arn}/*"
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:BatchGetItem
+                - dynamodb:BatchWriteItem
+              Resource: !GetAtt NfTable.Arn
+            - Effect: Allow
+              Action:
+                - sqs:SendMessage
+                - sqs:ReceiveMessage
+                - sqs:DeleteMessage
+                - sqs:GetQueueAttributes
+              Resource: !GetAtt PipelineQueue.Arn
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref ApiKeysSecret
+            - Effect: Allow
+              Action:
+                - textract:AnalyzeExpense
+                - textract:DetectDocumentText
+              Resource: "*"
+
+  Outputs:
+    PhotosBucketName:
+      Value: !Ref PhotosBucket
+    PhotosBucketArn:
+      Value: !GetAtt PhotosBucket.Arn
+    NfTableName:
+      Value: !Ref NfTable
+    NfTableArn:
+      Value: !GetAtt NfTable.Arn
+    PipelineQueueUrl:
+      Value: !Ref PipelineQueue
+    PipelineQueueDLQUrl:
+      Value: !Ref PipelineQueueDLQ
+    ApiKeysSecretArn:
+      Value: !Ref ApiKeysSecret
+    AccessPolicyArn:
+      Value: !Ref AccessPolicy
