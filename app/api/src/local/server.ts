@@ -1,4 +1,8 @@
-import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
+import {
+  type IncomingMessage,
+  type ServerResponse,
+  createServer,
+} from "node:http";
 
 import { HTTP_PORT } from "../config.js";
 import { type HttpRoute, httpRoutes } from "../handlers/http/index.js";
@@ -41,13 +45,22 @@ const readBody = async (request: IncomingMessage) => {
 };
 
 const send = (response: ServerResponse, status: number, body?: unknown) => {
-  response.writeHead(status, { ...CORS_HEADERS, "content-type": "application/json" });
+  response.writeHead(status, {
+    ...CORS_HEADERS,
+    "content-type": "application/json",
+  });
   response.end(body === undefined ? undefined : JSON.stringify(body));
 };
 
-const handleRequest = async (request: IncomingMessage, response: ServerResponse) => {
+const handleRequest = async (
+  request: IncomingMessage,
+  response: ServerResponse,
+) => {
   const method = request.method ?? "GET";
-  const { pathname } = new URL(request.url ?? "/", "http://localhost");
+  const { pathname, searchParams } = new URL(
+    request.url ?? "/",
+    "http://localhost",
+  );
 
   if (method === "OPTIONS") return send(response, 204);
 
@@ -64,7 +77,11 @@ const handleRequest = async (request: IncomingMessage, response: ServerResponse)
       return send(response, 400, { error: "invalid_json" });
     }
 
-    const result = await route.handle({ params, body });
+    const result = await route.handle({
+      params,
+      query: Object.fromEntries(searchParams),
+      body,
+    });
 
     console.log(`${method} ${pathname} -> ${result.status}`);
 

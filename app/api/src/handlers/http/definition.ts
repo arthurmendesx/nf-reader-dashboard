@@ -1,5 +1,6 @@
 export type HttpRequest = {
-  params: Record<string, string>;
+  params: Record<string, string>; // path segments: "/submissions/:id"
+  query: Record<string, string>; // after the "?": "/submissions?limit=20"
   body: unknown;
 };
 
