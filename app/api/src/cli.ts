@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { paths } from "./config.js";
+import { buildAnalytics } from "./analytics/build.js";
 import { exportInvoices } from "./export/exportInvoices.js";
 import { startPoller, startServer } from "./local/index.js";
 import { importLegacy } from "./legacy/importLegacy.js";
 import { type Deps, runBatch } from "./orchestrator/index.js";
 import { runRagClassify, runRagEvaluate, runRagReset } from "./rag/commands.js";
+import { backfillCompanies } from "./seed/companies.js";
 import { seedPurchasedItems } from "./seed/purchasedItems.js";
 import { inject } from "./injectors/index.js";
 import { createInvoiceStore } from "./store/invoices.js";
@@ -24,7 +26,9 @@ const USAGE = `Usage:
   pnpm pipeline rag-classify [--closed] [--invoices 10] [--limit 10] [--top-k 5]
   pnpm pipeline rag-eval    # ground truth vs catalog -> out/rag_eval_*.md
   pnpm pipeline rag-reset   # deletes every PRODUCT and the vectors file
-  pnpm pipeline serve       # HTTP routes + queue poller (LocalStack), for the web camera`;
+  pnpm pipeline serve       # HTTP routes + queue poller (LocalStack), for the web camera
+  pnpm pipeline companies-backfill  # COMPANY (BrasilAPI) for every redeemed store
+  pnpm pipeline analytics-build  # DynamoDB + data/raw -> data/analytics/analytics.duckdb`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -151,6 +155,10 @@ const main = async () => {
     console.log(markdown);
     console.error(`saved to ${file}`);
   } else if (command === "run") await run();
+  else if (command === "companies-backfill")
+    console.log(await backfillCompanies());
+  else if (command === "analytics-build")
+    console.log(JSON.stringify(await buildAnalytics(), null, 2));
   else if (command === "serve") {
     startServer();
     await startPoller();

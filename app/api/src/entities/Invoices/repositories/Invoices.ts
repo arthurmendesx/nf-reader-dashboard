@@ -19,6 +19,10 @@ export class InvoicesRepository {
     return this.db.get({ accessKey });
   }
 
+  listInvoices() {
+    return this.db.listAll();
+  }
+
   listRecentInvoices(limit: number) {
     return this.db.list({ limit, retrieveOrder: "DESC" });
   }

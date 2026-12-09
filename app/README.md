@@ -27,6 +27,14 @@ cd ~/offer/nf-camera/app/api
 pnpm pipeline serve                   # HTTP :3333 + poller da fila
 ```
 
+Dashboard de análise (lê um DuckDB derivado do Dynamo + `data/raw`; rode o build de novo depois de novas notas):
+
+```bash
+cd ~/offer/nf-camera/app/api && pnpm pipeline companies-backfill   # COMPANY (cidade, CNAE) das lojas novas; as conhecidas são puladas
+cd ~/offer/nf-camera/app/api && pnpm pipeline analytics-build
+cd ~/offer/nf-camera/app/dashboard && pnpm dev   # http://localhost:5174, aba Explorador
+```
+
 ```bash
 cd ~/offer/nf-camera/app/web
 yarn dev                              # túneis USB (8081 e 3333) + Expo em --localhost; depois tecla "a"

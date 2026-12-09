@@ -73,9 +73,13 @@ export class BrasilApiProvider implements IBrasilApiProvider {
       const startedAt = Date.now();
 
       try {
+        // BrasilAPI's edge answers 403/429 to Node's default user agent.
         const response = await this.fetchFn(
           `https://brasilapi.com.br/api/cnpj/v1/${cnpj}`,
-          { signal: AbortSignal.timeout(30_000) },
+          {
+            signal: AbortSignal.timeout(30_000),
+            headers: { "user-agent": "nf-pipeline/1.0" },
+          },
         );
 
         this.lastCallAt = Date.now();

@@ -50,6 +50,7 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
   - Receipt ownership is `INVOICE.panelistId`, which already exists. The seed assigns it by the 4.4 rule. **No separate `receipt_owner` table.**
   - Personas are a `PANELIST` entity (mock; in production they come from the panel).
   - Store data is a `COMPANY` entity. It is written by `CHECK_COMPANY`, which already calls BrasilAPI, plus a one-off backfill for existing receipts. It is one call per CNPJ, not per receipt. The NFC-e is issued by the selling establishment's own CNPJ, so the city is the store's.
+- **Store city source (Arthur, 2026-12-09): BrasilAPI wins.** `receipt.store_city` = `COMPANY.city`; the receipt's own `emitente.municipio` is only a fallback. In 70 receipts that carry both, 67 match. One is a typo in the receipt (`DUQUE DE CAIXAS`), and two really differ (Salvador vs Brumado, São Paulo vs Itaquaquecetuba).
 - Store city stays useful after real panelists exist: residence (from the panel) and purchase location (from the receipt) are different facts. Combined, they give a fraud signal (a panelist sending receipts from many distant cities) and price/region analysis.
 
 ### 4.0.1 Local environment (LocalStack)
@@ -60,7 +61,7 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
   - first run: full `serverless deploy`;
   - later runs: keeps the table and recreates only the queues, mirroring `serverless.yml`.
   - Keep its queue attributes in sync with `serverless.yml`.
-- **Table backup:** `~/nf-backups/` holds a full scan (`table-<ts>.json`), the schema, and `restore.py <backup> <table>` (batch writes; restore verified byte-identical). A second copy is in `app/api/data/backups/`. **Take a new backup before any destructive LocalStack change.**
+- **No table backup exists anymore.** It was used for the migration and then deleted on Arthur's request. **Before any destructive LocalStack change** (recreating the container, deleting the volume), take a new one: `aws dynamodb scan` to JSON, then restore with `batch-write-item` in chunks of 25. Verify the count and content before destroying anything.
 
 ### 4.1 Query layer
 
@@ -109,7 +110,8 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 - The real link (panelist who uploaded → receipt) will come from the app later. For the demo, ownership lives in the **external `receipt_owner` table**. Dynamo redemptions are not changed.
 - **Assignment rule:**
   - Group receipts by store city (UF when the city is unknown), at most 5 receipts per panelist, with no target number of IDs.
-  - **Persist the mapping.** The first build writes `access_key → panelist_id`. Later builds assign only new keys, in order of UF, city, issue date and key, to a panelist of the same city with room, or open a new one.
+  - **Reassigning an owner is delete + re-create, not an update.** The `PURCHASED_ITEM` `_pk` is `PANELIST#<id>`, and the `byCategory`/`bySegment` range keys start with the `panelistId`. Rewrite `INVOICE` and its items together, update `SUBMISSION.panelistId`, then reapply the classification from `PRODUCT`. Acceptance test: for every access key, all items agree with the invoice, and running the seed twice changes nothing.
+- **Persist the mapping.** The first build writes `access_key → panelist_id`. Later builds assign only new keys, in order of UF, city, issue date and key, to a panelist of the same city with room, or open a new one.
 - **Personas are generated once per new ID and persisted.** Region/UF/city come from the assigned city; age, class and gender are random.
 - **Labels:**
   - Same-basket co-occurrence is **real evidence**.
@@ -164,27 +166,97 @@ Constraint: LGPD consent before any real use; aggregates only for clients.
 - If information is missing to decide, ask Arthur instead of assuming.
 - `app/README.md` explains the pipeline. Don't duplicate it here.
 
+## Known risks (accepted, not fixing now)
+
+
+Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so these stay as they are. Don't reopen them unless they block dashboard work.
+
+- **In-flight messages are lost on a LocalStack restart.** A submission caught mid-pipeline stays stuck at its step. Fix if ever needed: a `resume` command that re-dispatches each step, with `FETCH_INVOICE` treating "redeemed by this same submission" as a success.
+- **`local-up.sh` treats any `describe-table` failure as "no table".** If LocalStack is still starting or `aws` is missing, it attempts a deploy.
+- **Schema changes on the persisted table** need a backfill of the generic index attributes (`_ihN`/`_irN`) on existing items. A new physical GSI needs a manual `update-table`.
+- **Raw responses as DynamoDB items** would need gzip: the largest file is 575 KB, over the 400 KB item limit.
+
 ## Open questions
 
-- **Where the raw Infosimples responses live.** The plan was an S3 bucket, but S3 does not persist on the freemium LocalStack. Options: keep `data/raw/` as the local stand-in for S3 (behind the same provider interface), store them in DynamoDB (one item per receipt, about 10–40 KB each, under the 400 KB limit), or upgrade the license. *(Arthur)*
+- **Impact of keeping raw Infosimples responses local.** Arthur is evaluating this with Codex. Things to weigh:
+  - the build script reads them from disk;
+  - a cloud checkout has none of them;
+  - the replay that avoids paying twice depends on that folder;
+  - production will need S3.
+- *(Resolved 2026-12-09)* Raw Infosimples responses stay local in `app/api/data/raw/`, because S3 does not persist on the freemium LocalStack. Access goes through the existing provider and `paths.raw`, so a future S3 implementation only swaps the storage.
 - *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
 
+### 2026-12-09 · Claude · COMPANY entity and store city via BrasilAPI
+
+- **Review fixes:** removed the duplicated `src/analytics/stateCodes.ts`; the build now imports `STATE_ABBREVIATION_MAP` from `src/steps/routing.ts`. The build already used the existing `toProductCode`, which includes the MG description hash; nothing new there.
+- **`COMPANY` entity** (`src/entities/Companies/`):
+  - Fields: `cnpj, name, tradeName, uf, city, cnae, cnaeDescription, status`.
+  - Repository: `getCompany`, `listCompanies`, `saveCompany` (a plain put, so overwriting is safe). Registered in `injectors/repositories.ts`.
+  - `toCompany` maps the BrasilAPI response.
+- **One shared lookup:** `ensureCompany({ cnpj, companies, brasilApi })` reads `COMPANY` first and calls BrasilAPI only for an unknown CNPJ. It returns `known | saved | not_found | unavailable`.
+  - `CHECK_COMPANY` uses it, and still fails only on `not_found`.
+  - `pnpm pipeline companies-backfill` (`src/seed/companies.ts`) runs it over every redeemed CNPJ.
+- **Bug found and fixed:** BrasilAPI's edge returns 403/429 to Node's default `fetch` user agent. Every network lookup was failing silently and turning into "unavailable", which never blocks. The provider now sends `user-agent: nf-pipeline/1.0`. Only the 100 CNPJs already in the old file cache had been resolving.
+- **Backfill result:** 146 companies (73 from the provider's file cache, 73 from the network). A rerun gives `known: 146` and makes no network calls.
+- **Build:** `receipt.store_city` = `COMPANY.city`, falling back to the receipt's own city (accents stripped, uppercase); new `store_cnae` column. All 147 receipts now have a city, across 90 cities.
+- **Verified:**
+  - API `tsc` is clean; the full test suite passes (10 files, 103 tests).
+  - The backfill is idempotent.
+  - The rebuilt snapshot has 147/147 cities.
+  - Compared receipt vs BrasilAPI cities (see Known risks).
+
+### 2026-12-09 · Claude · Snapshot build, query route, Explorer screen
+
+- **Build:** `pnpm pipeline analytics-build` (`app/api/src/analytics/build.ts`).
+  - Reads every `INVOICE` and `PRODUCT` from DynamoDB (new `InvoicesRepository.listInvoices()`), and each invoice's raw JSON from `data/raw/`.
+  - Normalizes it with the existing `normalizeInvoice` and `toProductCode`.
+  - Writes `app/api/data/analytics/analytics.duckdb` to a temp file and renames it (about 2 s).
+  - Tables: `receipt`, `receipt_line` (line grain, not the grouped `PURCHASED_ITEM`), `product`. View: `v_line`, which joins them and adds `description_norm`/`brand_norm` (upper, no accents).
+  - UF and `key_month` come from the access key; UF reuses `STATE_ABBREVIATION_MAP` from `src/steps/routing.ts`. EAN is kept only if it has 8, 12, 13 or 14 digits.
+- **Route:** `POST /analytics/query { queryId, params }` (`src/handlers/http/analytics/runQuery.ts`).
+  - The registry with zod params is in `src/analytics/queries/index.ts`, and the SQL is in `src/analytics/queries/*.sql`: `sample`, `explorer-options`, `explorer-search`, `receipt-basket`.
+  - Every declared param is bound, as NULL when absent. Each call opens the file read-only.
+  - Unknown query → 400 `unknown_query`; bad params → 400 `invalid_parameters`; missing file → 503 `analytics_not_built`.
+- **Search buckets** (`explorer-search.sql`):
+  - `identified` = the EAN matches (leading zeros ignored, so GTIN-14 equals GTIN-13), or the normalized brand contains the normalized query.
+  - `description` = every query word (length ≥ 2, minus de/do/da/dos/das/del/e) appears in the description.
+  - No query = `all`.
+- **Dashboard:** new default tab "Explorador" in `app/dashboard` (`src/tabs/Explorer/`), with recharts 2.15.4.
+  - Components: `SampleHeader` (shared, in `src/`), `SearchForm`, `BucketCards`, `Breakdowns`, `LinesTable`, `Basket`.
+  - Config-driven: `FILTERS`, `BUCKETS`, `COLUMNS` and `BREAKDOWNS` are mapped.
+  - Client in `src/analytics.ts`.
+- **Verified:**
+  - API and dashboard `tsc` are clean.
+  - Route cases checked by calling the handler: Del Valle gives 9 identified + 1 possible (Grandvalle); `red bull` gives 1; EAN `7894900087123` matches a stored `07894900087123`; filters only; basket; 400s.
+  - In the browser (test API on :3334, Vite on :5175, both stopped afterwards): searched, opened a basket, no console errors.
+- **Data facts found:**
+  - 147 receipts, 2,020 lines (vs 1,722 grouped `PURCHASED_ITEM`), 20 UFs.
+  - 76.1% of lines have a brand; 40.5% have a valid EAN.
+  - Only 70 of 147 receipts have a city in the raw JSON (see the `COMPANY` step).
+  - One receipt has 0 lines.
+  - Issue dates go back to 2017.
+  - Some units come concatenated (`UNUN`).
+  - The classifier tags abbreviations the text search would miss (`DL VL FRT CTRC 200ML` → del valle).
+- **Gaps / next:** (bucket cards count stores by `issuer_cnpj`; fixed in the same task)
+  - No `brand_alias` or `category_map` yet. Brands are the classifier's lowercase strings.
+  - Next screens: Categories and Brands in a category (4.6 items 2–3), then `COMPANY` + personas.
+
 ### 2026-12-09 · Claude · LocalStack persistence
 
-- **Backed up** the whole table: 3,741 items (147 `INVOICE`, 1,722 `PURCHASED_ITEM`, 1,703 `PRODUCT`, 169 `SUBMISSION`), stored in `~/nf-backups/` and `app/api/data/backups/` with identical sha256. Proved the restore into a temporary table first (identical content).
-- **Recreated** the LocalStack container with persistence and a named volume. The old container is kept, stopped, as `localstack-old`.
+- **Backed up** the whole table: 3,741 items (147 `INVOICE`, 1,722 `PURCHASED_ITEM`, 1,703 `PRODUCT`, 169 `SUBMISSION`). Proved the restore into a temporary table first (identical content).
+- **Recreated** the LocalStack container with persistence and a named volume.
 - **Restored** the backup into `nf-tests-local-table`, with identical content.
 - **Restart tests:**
   - DynamoDB survives, and the `TypeIndex` query returns 147 invoices.
   - SQS, S3 and the CloudFormation stack do not survive (freemium license).
   - Added `scripts/local-up.sh` (idempotent, run twice) and updated the run section of `app/README.md`.
+- **Cleanup (Arthur's request):** after the table was verified intact (3,741 items), deleted both backup copies, the old `localstack-old` container and its anonymous volume.
 - **Not verified:** a full queue run. The running `pnpm pipeline serve` must be restarted.
 - **Next:**
   - `COMPANY` written in `CHECK_COMPANY`, plus the BrasilAPI backfill;
-  - `PANELIST` entity and city-based seed assignment;
-  - decide where raw responses live (open question).
+  - `PANELIST` entity and city-based seed assignment.
 
 ### 2026-12-09 · Claude · Repo cleanup, single data folder, this file
 
