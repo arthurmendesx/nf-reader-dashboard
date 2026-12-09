@@ -40,13 +40,6 @@ export const queues = {
     "http://localhost:4566/000000000000/nf-tests-local-pipeline-queue",
 };
 
-// The queue flow only replays responses saved by earlier paid queries: no paid call while 603 is open.
-export const infosimples = {
-  replayDir:
-    process.env.INFOSIMPLES_REPLAY_DIR ??
-    resolve(root, "../../../nf/exploratorio/pipeline-ts/data/raw"),
-};
-
 export const HTTP_PORT = Number(process.env.HTTP_PORT ?? 3333);
 
 // Adjusted rule: models 65 and 59, no age limit.

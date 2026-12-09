@@ -1,13 +1,8 @@
 # NF Camera: notas fiscais escaneadas → compras classificadas
 
-Este README é o ponto de entrada do projeto, para o Arthur e para qualquer agente que pegue o trabalho.
-Leia inteiro antes de mexer em qualquer coisa.
+Este README é o ponto de entrada da pipeline (API + câmera). O dashboard de análise e o registro de tarefas entre agentes estão no [`AGENTS.md`](../AGENTS.md) da raiz.
 
-- O histórico detalhado da fila e da câmera (27/11) está em [`HANDOFF.md`](HANDOFF.md).
-- O estudo de viabilidade que deu origem a tudo está em `~/offer/nf/exploratorio/pipeline-ts/docs/HANDOFF.md`.
-- As regras do time (code review, nomes, arquitetura) estão em `~/offer/CLAUDE.md`. Elas valem aqui.
-
-Última atualização: 2026-12-02.
+Última atualização: 2026-12-09.
 
 ---
 
@@ -15,33 +10,13 @@ Leia inteiro antes de mexer em qualquer coisa.
 
 O painelista aponta a câmera para o QR da nota fiscal (NFC-e). O app manda o texto do QR para a API. A API valida a chave, busca os itens da nota na SEFAZ (via Infosimples), classifica cada produto (marca, categoria e segmento) com RAG e guarda as compras do painelista.
 
-Hoje é um **POC local**: LocalStack no lugar da AWS e um celular Android pelo USB. O app da empresa tem **mais de 20 mil usuários novos por dia** e milhões de requisições diárias no banco, e é para essa escala que o desenho precisa ser pensado (seção 9).
+Hoje é um **POC local**: LocalStack no lugar da AWS e um celular Android pelo USB. O app da empresa tem **mais de 20 mil usuários novos por dia** e milhões de requisições diárias no banco, e é para essa escala que o desenho precisa ser pensado (seção 7).
+
+Estrutura de código: segue o `flash-survey-backend` (entidades, providers com `definition`/`implementation`, AsyncProvider, actions da fila, injector).
 
 ---
 
-## 2. Como trabalhar neste projeto (leia antes de agir)
-
-Combinado com o Fábio, depois de uma conversa em que o Arthur não conseguiu explicar como o RAG funciona:
-
-- **O Arthur não pode ser um proxy do Claude.** Ele pode usar IA, mas precisa saber **por que** e **como** cada coisa acontece. Uma resposta que ele não consegue explicar sozinho é uma resposta errada.
-- **Backend: domínio alto.** Fila, actions, entidades, DynamoDB, RAG e providers são o produto. O agente explica, faz perguntas e aponta arquivos e linhas, e o Arthur escreve. Exemplos genéricos, não a solução pronta (regras em `~/offer/CLAUDE.md`, seção "How to work with Arthur").
-- **Dashboard de demo: pode ser feito com IA.** É só para mostrar o fluxo visualmente e não vai ser reaproveitado. Padrão de código e beleza não importam ali.
-- **Estrutura: siga o `flash-survey-backend`.** Foi o ponto elogiado na revisão (entidades, providers com `definition`/`implementation`, AsyncProvider, actions da fila, injector).
-- **"Rollback geral"** quer dizer revisitar o projeto para entender cada parte. **Nada foi revertido no código.**
-- Nunca commitar, dar push ou fazer deploy sem o Arthur pedir. Sem assinatura de IA em commits.
-
----
-
-## 3. Metas até o fim da semana (semana de 2026-12-02)
-
-1. **Entender o processo do RAG** (seção 7). Precisa conseguir responder sem olhar: "o que determina um vizinho?" e "onde o RAG acontece?".
-2. **Entender DynamoDB, single table e índices** (seção 6).
-3. **Pensar em produção, com senso crítico de escala** (seção 9). A pergunta-modelo do Fábio: _"vi que você lê a tabela toda, todas as vezes, ou que salva todos os itens todas as vezes. Com vários painelistas subindo NF na mesma hora, como o banco aguenta?"_
-4. **Um dashboard de demo** que substitua o dynamodb-admin para ver o fluxo: envios, passos, itens, categorias e segmentos. Pode ser feito com IA. Ainda não começou.
-
----
-
-## 4. Como rodar
+## 2. Como rodar
 
 São dois projetos com gerenciadores diferentes: **API com pnpm**, **web com yarn**.
 
@@ -72,7 +47,23 @@ Para ver os dados: dynamodb-admin, ou o CLI com `--endpoint-url http://localhost
 
 ---
 
-## 5. O fluxo
+### 2.1 Dados locais
+
+Todo estado em arquivo mora em **`app/api/data/`** (fora do git: contém respostas reais da SEFAZ). Nada mais aponta para a pasta do estudo antigo.
+
+| Caminho | O que é | Quem escreve / lê |
+| --- | --- | --- |
+| `raw/<chave>.json` | resposta **paga** da Infosimples, uma por nota (sem dados do consumidor) | escrita pela `FETCH_INVOICE`; lida pelo replay antes de pagar de novo |
+| `queried_keys.jsonl` | log de toda consulta à Infosimples (código, cobrança, preço) | controle de custo |
+| `rag/vectors.jsonl` | embeddings do catálogo | RAG (`vectorStore`) |
+| `rag/ground_truth.json` | gabarito de marca/categoria | `pnpm pipeline rag-eval` |
+| `rag/last_run.json` | resultado da última avaliação | `rag-eval` |
+| `cache/brasilapi.json` | cache de CNPJ da BrasilAPI | `CHECK_COMPANY` |
+| `invoices.json` | notas normalizadas do estudo em lote (CLI antigo) | `seed-items`, `export` |
+
+O DynamoDB (LocalStack) guarda o resto: `SUBMISSION`, `INVOICE`, `PURCHASED_ITEM`, `PRODUCT`. Fontes de entrada que **não** são estado: fotos do estudo (`IMAGES_DIR`) e o importador legado (`paths.legacy`).
+
+## 3. O fluxo
 
 ```
 celular (expo-camera lê o QR nativamente → texto)
@@ -95,7 +86,7 @@ celular: GET /submissions/:id a cada 1 s até step = "done" ou error
 
 ---
 
-## 6. DynamoDB: single table e índices (meta 2)
+## 4. DynamoDB: single table e índices
 
 Uma tabela só (`nf-tests-local-table`) para todas as entidades, via lib `dynamodb-provider` (a mesma do flash-survey). Configuração em `api/src/entities/_database/singleTable.ts`.
 
@@ -139,7 +130,7 @@ Repositório: `entities/Panelists/repositories/Panelists.ts` (`listCategoryItems
 
 ---
 
-## 7. O RAG (meta 1)
+## 5. O RAG
 
 São **dois modelos e uma conta**, e é aqui que a explicação costuma travar:
 
@@ -153,7 +144,7 @@ O caminho no código, a partir da action `ClassifyInvoiceItems`, que chama `rag/
 
 | Passo                                                      | Onde                                                                               |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Lê o catálogo inteiro para saber o que já foi classificado | `rag/classifyItems.ts:86` (`listProducts`) ⚠️ seção 9                              |
+| Lê o catálogo inteiro para saber o que já foi classificado | `rag/classifyItems.ts:86` (`listProducts`) ⚠️ seção 7                              |
 | Descrição normalizada → vetor                              | `rag/classifyItems.ts:140`, que chama `providers/aiEmbedding/implementation.ts:28` |
 | Compara com **todos** os vetores e pega os 5 maiores       | `rag/classifyItems.ts:158`, que usa `providers/vectorStore/implementation.ts:60`   |
 | Descarta abaixo de 0,3                                     | `RAG_MIN_SIMILARITY` em `config.ts`                                                |
@@ -166,21 +157,22 @@ Detalhes:
 
 - **Categoria é aberta** (o modelo pode criar uma nova). **Segmento é fechado**: 8 valores em `PRODUCT_SEGMENTS` (`entities/Products/schema/product.entity.ts`), forçados por `enum` no JSON schema e por `z.enum` no parse. É fechado porque é chave de índice: texto livre espalharia a mesma família por partições diferentes.
 - O prompt trata os vizinhos como **evidência, não resposta**: o modelo precisa conferir se marca e tipo batem.
-- Os vetores ficam num **arquivo** (`api/data/rag/vectors.jsonl`). Isso não serve para produção (seção 9).
+- Os vetores ficam num **arquivo** (`api/data/rag/vectors.jsonl`). Isso não serve para produção (seção 7).
 - O arquivo sobrevive ao restart do LocalStack e a tabela não. Depois de reiniciar, vizinhos cujo produto sumiu são pulados, e por isso aparece "2 neighbours" em vez de 5.
 - A avaliação (`pnpm pipeline rag-eval`) mede marca e categoria contra o gabarito, mas **não mede segmento** (o gabarito não tem essa coluna).
 
 ---
 
-## 8. Estrutura do projeto
+## 6. Estrutura do projeto
 
 ```
+nf-camera/AGENTS.md      decisões do dashboard de análise + registro de tarefas entre agentes
 nf-camera/app/
   README.md              este arquivo
-  HANDOFF.md             detalhes da fila + câmera (27/11)
+  dashboard/             Vite + React: demo do fluxo (envios, itens, produtos)
   api/                   pnpm, TypeScript, tsx, vitest, zod v4, serverless (LocalStack)
     serverless.yml       tabela, PipelineQueue + DLQ (cópia do sqs.zookeper.yml do flash-survey)
-    data/                ⚠️ estado em arquivo: rag/vectors.jsonl, queried_keys.jsonl, raw/
+    data/                ⚠️ estado em arquivo, fora do git (seção 2.1)
     src/
       config.ts          caminhos, endpoints, modelos, limiares do RAG
       cli.ts             pnpm pipeline <comando> (serve, rag-*, seed-items, run...)
@@ -216,7 +208,7 @@ Paralelo com o flash-survey: `entities/` = domínio puro; `providers/` = tudo qu
 
 ---
 
-## 9. Produção: problemas reconhecidos e perguntas de escala (meta 3)
+## 7. Produção: problemas reconhecidos e perguntas de escala
 
 Contexto: 20 mil usuários novos por dia e milhões de requisições diárias. A pergunta a fazer sempre: **"quanto isso custa por nota, e o que acontece com 1.000 notas no mesmo minuto?"**
 
@@ -227,8 +219,6 @@ Contexto: 20 mil usuários novos por dia e milhões de requisições diárias. A
 | Vetores em arquivo                        | `data/rag/vectors.jsonl`, `providers/vectorStore/implementation.ts` | o disco da Lambda é temporário e cada instância tem o seu: os vizinhos se perdem |
 | Histórico de consultas pagas em arquivo   | `data/queried_keys.jsonl`                                           | o controle de cobrança some entre instâncias                                     |
 | Respostas pagas da Infosimples em arquivo | `data/raw/*.json`                                                   | sem o replay, a mesma nota pode ser paga duas vezes                              |
-
-Isso não foi avisado quando a fila foi montada. Foi uma falha do handoff.
 
 ### "Lê a tabela toda, todas as vezes"
 
@@ -269,7 +259,7 @@ Qualquer que seja a escolha, é uma nova implementação de `IVectorStoreProvide
 
 ---
 
-## 10. O que já foi feito
+## 8. O que já foi feito
 
 | Data           | O quê                                                                                                                                                                                                         |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -277,7 +267,8 @@ Qualquer que seja a escolha, é uma nova implementação de `IVectorStoreProvide
 | 27/11          | API separada do web; fila SQS no padrão flash-survey (AsyncProvider, 4 actions, handler, injector); rotas HTTP; câmera com `expo-camera`; SUBMISSION para o app acompanhar o passo                            |
 | 30/11          | celular físico pelo USB (túneis adb, `--localhost`, URL da API pelo `hostUri`); Infosimples real ligada (resposta salva primeiro, depois consulta paga); `adb reverse` automático no `yarn dev`               |
 | 30/11          | `category` e `segment` copiados para o `PURCHASED_ITEM`; índices `byCategory` (Index1) e `bySegment` (Index2) com `byPanelist`; segmento fechado no classificador (prompt, JSON schema, zod); segmento no app |
-| 02/12          | discussão de vetorização, alternativas ao S3 Vectors e os problemas de escala (seção 9); este README                                                                                                          |
+| 02/12          | discussão de vetorização, alternativas ao S3 Vectors e os problemas de escala (seção 7); este README                                                                                                          |
+| 09/12          | dados locais unificados em `app/api/data/` (o replay não lê mais a pasta do estudo); docs antigos arquivados; repositório novo; `AGENTS.md` com as decisões do dashboard de análise |
 
 Último estado verificado (30/11):
 
@@ -288,19 +279,19 @@ Qualquer que seja a escolha, é uma nova implementação de `IVectorStoreProvide
 
 ---
 
-## 11. Pendências menores
+## 9. Pendências menores
 
 - O web não tem i18n (textos fixos em português, sem `t()`).
 - O tipo `Submission` está duplicado entre API e web.
 - O Prettier não está instalado.
 - O `COMPANY` não é gravado; a elegibilidade por CNAE é só uma flag.
 - O `.env` usa `IMAGENS_DIR` e o `config.ts` lê `IMAGES_DIR`.
-- `api/README.md` e `api/PENDING.md` são do estudo (CLI em lote) e estão desatualizados em relação à fila.
+- **MG** só tem o serviço resumido (`sefaz/mg/nfce-resumida`): sem código do item, NCM nem EAN. **DF** e o `nfce-svrs` do RS pedem login gov.br (`state_requires_login`).
 - Um script `serve` com `tsx watch` evitaria esquecer de reiniciar.
 
 ---
 
-## 12. Glossário rápido
+## 10. Glossário rápido
 
 - **Chave de acesso:** os 44 dígitos da nota. Posições 1–2 = UF, 3–6 = AAMM, 7–20 = CNPJ do emitente, 21–22 = modelo (65 = NFC-e, 59 = CF-e SAT).
 - **Infosimples:** API paga que consulta a SEFAZ. Códigos não cobrados (603, 609…) não são salvos, para o próximo scan tentar de novo.

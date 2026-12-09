@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { infosimples, paths } from "../../config.js";
+import { paths } from "../../config.js";
 
 import {
   type IInfosimplesProvider,
@@ -23,7 +23,6 @@ const readSaved = async (dir: string, accessKey: string) => {
 };
 
 // Answers with a response saved by an earlier paid query (<dir>/<key>.json). Never calls the network.
-// Reads this API's data/raw first (live queries made by the queue), then the batch runs' folder.
 export class InfosimplesReplayProvider implements IInfosimplesProvider {
   private saveDir;
 
@@ -31,7 +30,7 @@ export class InfosimplesReplayProvider implements IInfosimplesProvider {
 
   constructor({
     saveDir = paths.raw,
-    readDirs = [paths.raw, infosimples.replayDir],
+    readDirs = [paths.raw],
   } = {}) {
     this.saveDir = saveDir;
     this.readDirs = readDirs;
