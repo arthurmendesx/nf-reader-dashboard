@@ -23,7 +23,7 @@ São dois projetos com gerenciadores diferentes: **API com pnpm**, **web com yar
 ```bash
 docker start localstack
 cd ~/offer/nf-camera/app/api
-npx serverless deploy --stage local   # cria a tabela, a fila e a DLQ DENTRO do LocalStack
+./scripts/local-up.sh                 # 1ª vez: deploy completo; depois: mantém a tabela e recria só as filas
 pnpm pipeline serve                   # HTTP :3333 + poller da fila
 ```
 
@@ -37,7 +37,8 @@ Armadilhas que já custaram tempo:
 | Sintoma                                                       | Causa                                          | O que fazer                                                                |
 | ------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------- |
 | Mudei a API e nada mudou                                      | o `pnpm pipeline serve` não recarrega o código | reiniciar o `serve`                                                        |
-| Tabela ou fila sumiu                                          | o LocalStack perde tudo ao reiniciar           | rodar o `deploy` de novo                                                   |
+| Fila sumiu / `QueueDoesNotExist`                              | a persistência (licença freemium) só guarda o DynamoDB | `./scripts/local-up.sh`                                              |
+| `deploy` falha com "Table already exists"                     | a tabela persistiu, o stack do CloudFormation não | usar `./scripts/local-up.sh` em vez do `deploy`                         |
 | `java.net.ConnectException` no app                            | o túnel USB da 3333 caiu                       | `adb reverse tcp:3333 tcp:3333` ou `yarn dev` de novo                      |
 | "Something went wrong" / "Failed to download remote update"   | Expo subiu com `yarn web` (modo rede)          | usar `yarn dev`                                                            |
 | Celular some do `adb devices`                                 | um adb do WSL pegou a porta 5037               | `adb kill-server` no WSL, esperar ~20 s, rodar `adb devices` no PowerShell |

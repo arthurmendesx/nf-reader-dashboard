@@ -42,6 +42,26 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 
 ## 4. Decisions (Arthur + Claude + GPT, 2026-12-09)
 
+### 4.0 Persistence principle (Arthur, overrides anything below that says "local file" or "external table")
+
+- **The source of truth lives in the app stack** (DynamoDB single-table, following the flash-survey pattern, emulated by LocalStack). This feature will migrate into the company app, and local files neither persist nor migrate.
+- Anything local (e.g. the DuckDB snapshot) is **derived and disposable**: one command rebuilds it from the stack. The production equivalent is Dynamo export → S3 → Athena.
+- Mapping to entities:
+  - Receipt ownership is `INVOICE.panelistId`, which already exists. The seed assigns it by the 4.4 rule. **No separate `receipt_owner` table.**
+  - Personas are a `PANELIST` entity (mock; in production they come from the panel).
+  - Store data is a `COMPANY` entity. It is written by `CHECK_COMPANY`, which already calls BrasilAPI, plus a one-off backfill for existing receipts. It is one call per CNPJ, not per receipt. The NFC-e is issued by the selling establishment's own CNPJ, so the city is the store's.
+- Store city stays useful after real panelists exist: residence (from the panel) and purchase location (from the receipt) are different facts. Combined, they give a fraud signal (a panelist sending receipts from many distant cities) and price/region analysis.
+
+### 4.0.1 Local environment (LocalStack)
+
+- The container runs with `PERSISTENCE=1`, `SNAPSHOT_SAVE_STRATEGY=ON_REQUEST` and a named volume `localstack-data:/var/lib/localstack`.
+- **The license is freemium: only DynamoDB persists across restarts.** SQS queues, S3 buckets and the CloudFormation stack are lost. This was verified with restart tests.
+- Start with `app/api/scripts/local-up.sh`:
+  - first run: full `serverless deploy`;
+  - later runs: keeps the table and recreates only the queues, mirroring `serverless.yml`.
+  - Keep its queue attributes in sync with `serverless.yml`.
+- **Table backup:** `~/nf-backups/` holds a full scan (`table-<ts>.json`), the schema, and `restore.py <backup> <table>` (batch writes; restore verified byte-identical). A second copy is in `app/api/data/backups/`. **Take a new backup before any destructive LocalStack change.**
+
 ### 4.1 Query layer
 
 - **DuckDB, embedded in the local API.** No Postgres, no duckdb-wasm, no BI tool. DynamoDB stays the app database. **No new Dynamo indexes or routes for analysis.**
@@ -146,10 +166,25 @@ Constraint: LGPD consent before any real use; aggregates only for clients.
 
 ## Open questions
 
-- **City lookup in the first delivery?** Fill missing `store_city` through BrasilAPI (free, cached in `data/cache/brasilapi.json`), or group by UF only at first. *(Arthur)*
-- **Where `receipt_owner` and `persona` are persisted.** They are state: deleting them reshuffles every panelist. Gitignored under `app/api/data/analytics/`, or versioned? *(Arthur)*
+- **Where the raw Infosimples responses live.** The plan was an S3 bucket, but S3 does not persist on the freemium LocalStack. Options: keep `data/raw/` as the local stand-in for S3 (behind the same provider interface), store them in DynamoDB (one item per receipt, about 10–40 KB each, under the 400 KB limit), or upgrade the license. *(Arthur)*
+- *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
+
+### 2026-12-09 · Claude · LocalStack persistence
+
+- **Backed up** the whole table: 3,741 items (147 `INVOICE`, 1,722 `PURCHASED_ITEM`, 1,703 `PRODUCT`, 169 `SUBMISSION`), stored in `~/nf-backups/` and `app/api/data/backups/` with identical sha256. Proved the restore into a temporary table first (identical content).
+- **Recreated** the LocalStack container with persistence and a named volume. The old container is kept, stopped, as `localstack-old`.
+- **Restored** the backup into `nf-tests-local-table`, with identical content.
+- **Restart tests:**
+  - DynamoDB survives, and the `TypeIndex` query returns 147 invoices.
+  - SQS, S3 and the CloudFormation stack do not survive (freemium license).
+  - Added `scripts/local-up.sh` (idempotent, run twice) and updated the run section of `app/README.md`.
+- **Not verified:** a full queue run. The running `pnpm pipeline serve` must be restarted.
+- **Next:**
+  - `COMPANY` written in `CHECK_COMPANY`, plus the BrasilAPI backfill;
+  - `PANELIST` entity and city-based seed assignment;
+  - decide where raw responses live (open question).
 
 ### 2026-12-09 · Claude · Repo cleanup, single data folder, this file
 
