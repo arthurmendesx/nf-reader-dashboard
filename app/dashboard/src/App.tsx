@@ -1,12 +1,14 @@
 import { useState } from "react";
 
 import { API_URL } from "./api";
+import { ExplorerTab } from "./tabs/Explorer";
 import { InvoicesTab } from "./tabs/Invoices";
 import { ItemsTab } from "./tabs/Items";
 import { ProductsTab } from "./tabs/Products";
 import { SubmissionsTab } from "./tabs/Submissions";
 
 const TABS = {
+  explorer: { label: "Explorador", Component: ExplorerTab },
   submissions: { label: "Envios", Component: SubmissionsTab },
   items: { label: "Itens comprados", Component: ItemsTab },
   products: { label: "Catálogo", Component: ProductsTab },
@@ -16,7 +18,7 @@ const TABS = {
 type TabKey = keyof typeof TABS;
 
 export const App = () => {
-  const [tab, setTab] = useState<TabKey>("submissions");
+  const [tab, setTab] = useState<TabKey>("explorer");
 
   const { Component } = TABS[tab];
 
