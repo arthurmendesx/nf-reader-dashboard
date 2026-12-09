@@ -126,15 +126,17 @@ describe("classifyItems", () => {
     expect(catalog.get("11111111#2")?.needsReview).toBe(true);
   });
 
-  it("makes no call at all on a second run", async () => {
+  it("skips the catalog listing and AI calls when every product is known", async () => {
     await classifyItems({}, deps);
 
+    const listProducts = vi.spyOn(deps.products, "listProducts");
     deps.embedding.embed.mockClear();
     deps.classifier.classify.mockClear();
 
     const summary = await classifyItems({}, deps);
 
     expect(summary.alreadyClassified).toBe(3);
+    expect(listProducts).not.toHaveBeenCalled();
     expect(deps.embedding.embed).not.toHaveBeenCalled();
     expect(deps.classifier.classify).not.toHaveBeenCalled();
   });

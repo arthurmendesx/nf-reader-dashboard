@@ -36,4 +36,18 @@ export const eProduct = schema.createEntity<Product>().as({
 
   getPartitionKey: ["PRODUCT", ".cnpjRoot", ".code"],
   getRangeKey: ["#DATA"],
+
+  indexes: {
+    byNeedsReview: {
+      getPartitionKey: ({ needsReview }: Pick<Product, "needsReview">) =>
+        needsReview ? ["NEEDS_REVIEW"] : null,
+
+      getRangeKey: ({
+        needsReview,
+        confidence,
+      }: Pick<Product, "needsReview" | "confidence">) =>
+        needsReview ? [confidence.toFixed(2)] : null,
+      index: "Index1",
+    },
+  },
 });

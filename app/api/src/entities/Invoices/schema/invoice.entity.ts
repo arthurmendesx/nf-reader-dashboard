@@ -19,4 +19,12 @@ export const eInvoice = schema.createEntity<Invoice>().as({
       redeemedAt: "timestamp",
     },
   },
+
+  indexes: {
+    byPanelist: {
+      getPartitionKey: ["PANELIST", ".panelistId"],
+      getRangeKey: [".redeemedAt"],
+      index: "Index1",
+    },
+  },
 });

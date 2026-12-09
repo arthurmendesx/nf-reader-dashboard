@@ -5,15 +5,26 @@ import { ErrorBox, RouteInfo } from "../components";
 import { useDb } from "../useDb";
 import { ItemTable } from "./Items";
 
-// Waits for GET /invoices?limit= and GET /invoices/:accessKey/items.
+// GET /invoices?limit=[&panelistId=] (TypeIndex, or Index1 byPanelist) and
+// GET /invoices/:accessKey/items.
 export const InvoicesTab = () => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [panelistId, setPanelistId] = useState("");
 
-  const { data, error } = useDb(() => api.invoices(), []);
+  const { data, error } = useDb(() => api.invoices(50, panelistId), [panelistId]);
 
   return (
     <div className="split">
       <section className="panel list">
+        <div className="toolbar">
+          <input
+            inputMode="numeric"
+            placeholder="painelista (opcional)"
+            value={panelistId}
+            onChange={(event) => setPanelistId(event.target.value.trim())}
+          />
+        </div>
+
         <RouteInfo result={data} />
         <ErrorBox error={error} />
 

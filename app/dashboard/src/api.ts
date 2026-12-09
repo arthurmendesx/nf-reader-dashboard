@@ -115,12 +115,14 @@ export const api = {
   submissions: (limit: number) => list<Submission>("/submissions", { limit: `${limit}` }),
   submission: (id: string) => get<Submission>(`/submissions/${id}`),
 
-  items: (filter: { queryType: "category" | "segment"; value: string }) =>
+  items: (filter: { queryType: "category" | "segment"; value: string; panelistId?: string }) =>
     list<PurchasedItem>("/items", filter),
 
   // waiting for Arthur's routes
-  products: (limit = 100) => list<Product>("/products", { limit: `${limit}` }),
-  invoices: (limit = 50) => list<Invoice>("/invoices", { limit: `${limit}` }),
+  products: (limit = 100, needsReview = false) =>
+    list<Product>("/products", { limit: `${limit}`, needsReview: needsReview ? "true" : undefined }),
+  invoices: (limit = 50, panelistId?: string) =>
+    list<Invoice>("/invoices", { limit: `${limit}`, panelistId }),
   invoiceItems: (accessKey: string) => list<PurchasedItem>(`/invoices/${accessKey}/items`),
 };
 

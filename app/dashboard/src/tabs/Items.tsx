@@ -13,10 +13,11 @@ import { useDb } from "../useDb";
 
 type Filter = "category" | "segment";
 
-// GET /items?queryType=category|segment&value=, backed by Index1/Index2.
+// GET /items?queryType=category|segment&value=[&panelistId=], backed by Index1/Index2.
 export const ItemsTab = () => {
   const [filter, setFilter] = useState<Filter>("segment");
   const [value, setValue] = useState<string>(SEGMENTS[0]);
+  const [panelistId, setPanelistId] = useState("");
 
   // No key answers "every category": the picker reads them from the catalog.
   const products = useDb(() => api.products(), []);
@@ -25,8 +26,8 @@ export const ItemsTab = () => {
   ].sort();
 
   const { data, error } = useDb(
-    () => api.items({ queryType: filter, value }),
-    [filter, value],
+    () => api.items({ queryType: filter, value, panelistId }),
+    [filter, value, panelistId],
   );
 
   const items = data?.items ?? [];
@@ -75,6 +76,13 @@ export const ItemsTab = () => {
             </datalist>
           </>
         )}
+
+        <input
+          inputMode="numeric"
+          placeholder="painelista (opcional)"
+          value={panelistId}
+          onChange={(event) => setPanelistId(event.target.value.trim())}
+        />
       </section>
 
       <RouteInfo result={data} />

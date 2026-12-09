@@ -4,16 +4,15 @@ import { api, groupCount } from "../api";
 import { Bars, ErrorBox, RouteInfo, Toggle } from "../components";
 import { useDb } from "../useDb";
 
-// Waits for GET /products?limit=.
+// GET /products?limit=[&needsReview=true]: recent via TypeIndex, review queue via sparse Index1.
 export const ProductsTab = () => {
   const [search, setSearch] = useState("");
   const [onlyReview, setOnlyReview] = useState(false);
 
-  const { data, error } = useDb(() => api.products(), []);
+  const { data, error } = useDb(() => api.products(100, onlyReview), [onlyReview]);
 
-  const products = (data?.items ?? []).filter(
-    (product) =>
-      (!onlyReview || product.needsReview) &&
+  // DynamoDB has no "contains": text search runs here, over the page that came back.
+  const products = (data?.items ?? []).filter((product) =>
       `${product.description} ${product.brand ?? ""} ${product.category}`
         .toLowerCase()
         .includes(search.toLowerCase()),

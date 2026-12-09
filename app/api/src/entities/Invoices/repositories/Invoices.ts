@@ -1,9 +1,6 @@
 import { dynamodbProvider, schema, table } from "../../_database/index.js";
-import {
-  type PurchasedItem,
-  ePurchasedItem,
-} from "../../Panelists/index.js";
-import { eInvoice } from "../schema/index.js";
+import { type PurchasedItem, ePurchasedItem } from "../../Panelists/index.js";
+import { type Invoice, eInvoice } from "../schema/index.js";
 
 // DynamoDB transactions take at most 100 operations: the invoice + its items.
 const MAX_ITEMS = 99;
@@ -20,6 +17,21 @@ export class InvoicesRepository {
   // Present when some panelist already redeemed this access key.
   getInvoice(accessKey: string) {
     return this.db.get({ accessKey });
+  }
+
+  listRecentInvoices(limit: number) {
+    return this.db.list({ limit, retrieveOrder: "DESC" });
+  }
+
+  listPanelistInvoices({
+    panelistId,
+    limit,
+  }: Pick<Invoice, "panelistId"> & { limit: number }) {
+    return this.db.queryIndex.byPanelist.custom({
+      panelistId,
+      limit,
+      retrieveOrder: "DESC",
+    });
   }
 
   // Throws TransactionCanceledException when any panelist already redeemed the access key.

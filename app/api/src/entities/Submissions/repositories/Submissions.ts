@@ -24,6 +24,10 @@ export class SubmissionsRepository {
     });
   }
 
+  listRecentSubmissions(limit: number) {
+    return this.db.list({ limit, retrieveOrder: "DESC" });
+  }
+
   getSubmission(id: string) {
     return this.db.get({ id });
   }

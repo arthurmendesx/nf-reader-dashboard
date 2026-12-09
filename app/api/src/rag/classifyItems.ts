@@ -83,16 +83,16 @@ export const classifyItems = async (
   const isClosed = Boolean(closedCategories?.length);
 
   const uniqueProducts = toUniqueProducts(await panelists.listPurchasedItems());
-  const catalog = await products.listProducts();
 
-  const classifiedIds = new Set(catalog.map(toProductId));
-  const categories = new Set(
-    closedCategories ?? catalog.map(({ category }) => category),
+  const knownProducts = await products.getProducts(
+    uniqueProducts.map(({ key }) => key),
   );
+  const classifiedIds = new Set(knownProducts.map(toProductId));
 
   const unclassified = uniqueProducts.filter(
     ({ id }) => !classifiedIds.has(id),
   );
+
   const classifiable = unclassified.filter(({ description }) =>
     normalizeDescription(description),
   );
@@ -136,6 +136,11 @@ export const classifyItems = async (
   };
 
   if (!pending.length) return summary;
+
+  const categories = new Set(
+    closedCategories ??
+      (await products.listProducts()).map(({ category }) => category),
+  );
 
   const { vectors, inputTokens: embeddingTokens } = await embedding.embed(
     pending.map(({ description }) => normalizeDescription(description)),

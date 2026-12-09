@@ -2,9 +2,12 @@ import { schema } from "../../_database/index.js";
 import type { ProductSegment } from "../../Products/index.js";
 import { type PurchasedItem, ePurchasedItem } from "../schema/index.js";
 
-type PurchasedItemKey = Pick<PurchasedItem, "panelistId" | "accessKey" | "code">;
+type PurchasedItemKey = Pick<
+  PurchasedItem,
+  "panelistId" | "accessKey" | "code"
+>;
 
-type ItemClassification = { category: string; segment: ProductSegment };
+export type ItemClassification = { category: string; segment: ProductSegment };
 
 export class PanelistsRepository {
   private db = schema.from(ePurchasedItem);
@@ -29,7 +32,10 @@ export class PanelistsRepository {
     panelistId,
     category,
   }: Pick<PurchasedItem, "panelistId"> & Pick<ItemClassification, "category">) {
-    return this.db.queryIndex.byCategory.byPanelist.all({ category, panelistId });
+    return this.db.queryIndex.byCategory.byPanelist.all({
+      category,
+      panelistId,
+    });
   }
 
   listSegmentItems({ segment }: Pick<ItemClassification, "segment">) {

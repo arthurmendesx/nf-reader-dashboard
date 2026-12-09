@@ -13,13 +13,23 @@ export class ProductsRepository {
     return keys.length ? this.db.batchGet({ keys }) : Promise.resolve([]);
   }
 
-  // Overwrites: classifying a product again replaces its previous result.
   async saveProduct(product: Product) {
     await this.db.create(product);
   }
 
   listProducts() {
     return this.db.listAll();
+  }
+
+  listRecentProducts(limit: number) {
+    return this.db.list({ limit, retrieveOrder: "DESC" });
+  }
+
+  listReviewProducts(limit: number) {
+    return this.db.queryIndex.byNeedsReview.custom({
+      needsReview: true,
+      limit,
+    });
   }
 
   deleteProduct(key: ProductKey) {
