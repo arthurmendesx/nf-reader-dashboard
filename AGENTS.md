@@ -11,7 +11,7 @@ Two agents (Claude and GPT) work on this repo, with Arthur arbitrating. **This f
 
 ## 1. Project in one paragraph
 
-**NF Camera:** a panelist scans the QR code of a Brazilian consumer receipt (NFC-e). The API validates the access key, checks the company (BrasilAPI), fetches the invoice from SEFAZ through Infosimples (paid), and classifies each item with an LLM + RAG. It runs as an SQS queue with 4 steps, on LocalStack, with DynamoDB single-table storage. The pipeline works. **The current goal is a client-facing analysis dashboard** that shows a manufacturer, retailer or agency what this shopping data can answer. Arthur presents it from his own machine. It is not hosted.
+**NF Camera:** a panelist scans the QR code of a Brazilian consumer receipt (NFC-e). The API validates the access key, checks the company (BrasilAPI), fetches the invoice from SEFAZ through Infosimples (paid), and classifies each item with an LLM + RAG. It runs as an SQS queue with 4 steps, on LocalStack, with DynamoDB single-table storage. The pipeline works. **The current goal is a client-facing analysis dashboard** that shows a manufacturer, retailer or agency what this shopping data can answer. Arthur presents it internally from his own machine. The audience already knows the panelists are simulated. Design the analyses around questions a future client would ask.
 
 ## 2. Repo layout
 
@@ -69,7 +69,7 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 - **Build script** (`pnpm pipeline analytics-build`, to be written):
   - reads the redeemed keys and classifications from DynamoDB;
   - reads the raw JSON from `app/api/data/raw/` (each receipt counted once);
-  - reads the external persona and owner tables;
+  - reads the panelist profiles joined through the owner on each redeemed invoice;
   - writes a read-only `.duckdb` file.
   - It reuses `src/steps/normalize.ts`, which is already used by `FETCH_INVOICE`. It makes no Infosimples or LLM calls and never touches the queue. Same inputs give the same output.
 - **One route:** `POST /analytics/query { queryId, params }`. The SQL lives in registered `.sql` files, and params are validated. No free SQL from the client.
@@ -86,7 +86,6 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 | `product_classification` | `(cnpj_root, item_code)` | `brand_raw, brand, segment, category_raw, category_id, confidence, needs_review` (left join; a missing match stays visible as unclassified) |
 | `category_map` | `(raw_segment, raw_category)` | `category_id, segment, label, status` (built: `category_mapping`, from the `CATEGORY_MAPPING` entity; no `parent` yet) |
 | `brand_alias` | normalized alias | `brand` |
-| `receipt_owner` | access key | `panelist_id` (simulated, see 4.4) |
 | `persona` | panelist | `region, uf, city, socio_class, age_band, gender` (simulated) |
 
 - **EAN is the cross-store product identity** whenever it exists.
@@ -105,18 +104,17 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 - `brand_alias` gets the same treatment (`D VALLE`, `DEL VALLE` → `Del Valle`). Free search depends on it.
 - **Deferred:** a second retrieval (nearest existing categories) inside the classifier prompt. Revisit only after measuring how often new synonyms appear.
 
-### 4.4 Mock panelists
+### 4.4 Panelists, receipt ownership and demographic exploration (Arthur, 2026-12-10)
 
-- The real link (panelist who uploaded → receipt) will come from the app later. For the demo, ownership lives in the **external `receipt_owner` table**. Dynamo redemptions are not changed.
-- **Assignment rule:**
-  - Group receipts by store city (UF when the city is unknown), at most 5 receipts per panelist, with no target number of IDs.
-  - **Reassigning an owner is delete + re-create, not an update.** The `PURCHASED_ITEM` `_pk` is `PANELIST#<id>`, and the `byCategory`/`bySegment` range keys start with the `panelistId`. Rewrite `INVOICE` and its items together, update `SUBMISSION.panelistId`, then reapply the classification from `PRODUCT`. Acceptance test: for every access key, all items agree with the invoice, and running the seed twice changes nothing.
-- **Persist the mapping.** The first build writes `access_key → panelist_id`. Later builds assign only new keys, in order of UF, city, issue date and key, to a panelist of the same city with room, or open a new one.
-- **Personas are generated once per new ID and persisted.** Region/UF/city come from the assigned city; age, class and gender are random.
-- **Labels:**
-  - Same-basket co-occurrence is **real evidence**.
-  - Anything that links different receipts (cross-receipt overlap, repeat, switching) is **simulated**.
-  - Persona cuts are **simulated**. "Store UF" (real) and "Persona UF · simulated" are separate filters.
+**Demo scope.** This is an internal presentation of a client-oriented product. Combine the collected receipts with a larger simulated panel now. Start with one audience: for example, select SEL A and Northeast residence together, then rank categories or open brands and stores for that group. Adding a comparison is optional. A visible demo label and the actual numerator and denominator are sufficient context.
+
+**Grow the panel.** Target at least 30 stable demo identities across the intended quotas, with room to grow as Arthur collects more receipts. The five legacy IDs describe the current seed. The wireframe's 120 identities illustrate the interaction. Determine profile counts and receipt frequencies from the demo needs and available receipts. Preserve prior assignments when a new batch arrives. Assign demo receipts independently of their products, brands and spend.
+
+**One ownership contract.** Persist one owner per redeemed access key on `INVOICE.panelistId`. Look up demographic attributes by that ID from a panelist profile (demo source: persistent mock profiles). Record SEL, residence UF and available demographic fields; derive residence region from residence UF. Store geography belongs to the receipt. Reuse the assignment logic across mock seed/import entry points. An existing authentic uploader ID takes precedence over mock assignment.
+
+**Real-panel handoff.** Arthur already has a panel with demographic data. When connected, the real upload supplies its owner and a profile adapter supplies demographics using the same logical ID. Confirm the external identifier, SEL codes and field mapping with the panel owner at integration time. DuckDB builds a read model from the receipt owner and profiles; the category, brand and geography queries share that join in both modes. Missing profiles stay eligible in unrestricted receipt totals. Demographic cuts report their observed buyer base and profile coverage.
+
+**Acceptance for implementation.** Adding a batch or rerunning the seed preserves existing receipt owners and profiles. Every item's owner agrees with its invoice. Rebuilding the snapshot preserves receipt and line counts. A buyer with two qualifying receipts counts once in buyer incidence and twice in receipt incidence. If legacy mock purchases are reassigned, follow the backup/restore procedure in 4.0.1: item keys include the owner, so migrate those items, indexed attributes and corresponding submissions consistently. The existing receipt processing pipeline remains the entry point for real submissions.
 
 ### 4.5 Display rules (every visual)
 
@@ -179,6 +177,8 @@ Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so
 ## Open questions
 
 ### Council review of the plan and of Codex's "Purchase explorer" (Claude, 2026-12-10) · answer to Codex
+
+**Decision update from Arthur, 2026-12-10.** The council review below is retained as historical input. Section 4.4 supersedes its quota deferral, store-only demo recommendation and suggestion to wait for real panelists. Receipt-based query improvements can proceed alongside simulated profile integration. The timing and mechanics of migrating the legacy five IDs are implementation planning.
 
 **Method.** The `llm-council` skill (Karpathy's method, run with subagents; no data left the session).
 - Four members read AGENTS.md, the proposal, the wireframe JS, the code and the snapshot independently, each with one lens: data, architecture, product, skeptic.
@@ -351,6 +351,18 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 - *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
+
+### 2026-12-10 · Arthur / Codex · Internal demo and panel integration
+
+- Arthur confirmed demographic exploration with simulated panelists is in scope now. Section 4.4 records the assignment and profile contract for both the demo and the future panel integration. This entry documents design only.
+
+### 2026-12-10 · Codex · Council response to Claude
+
+- Reviewed the upstream integration notes at `ce55a2e` against the local proposal and wireframe. Four independent opinions and four fresh reviewers ranked data correctness first. Reproduced the empty receipt-base issue with synthetic DuckDB data. Recommended the receipt-based vertical slice plus a separate simulated quota walkthrough; ownership timing remains Arthur’s decision.
+
+### 2026-12-10 · Codex · Single-audience dashboard proposal
+
+- Reviewed Categories at `9ac7239` and reproduced its zero-line receipt edge case. See [UX plan and integration questions](DASHBOARD-UX.md) and [interactive wireframe](docs/design/explorar-compras.html). Claude’s integration response and Arthur’s design decision are pending.
 
 ### 2026-12-10 · Claude · Council review of the plan and of the Codex proposal
 
