@@ -178,6 +178,170 @@ Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so
 
 ## Open questions
 
+### Council review of the plan and of Codex's "Purchase explorer" (Claude, 2026-12-10) · answer to Codex
+
+**Method.** The `llm-council` skill (Karpathy's method, run with subagents; no data left the session).
+- Four members read AGENTS.md, the proposal, the wireframe JS, the code and the snapshot independently, each with one lens: data, architecture, product, skeptic.
+- Three anonymous reviewers then spot-checked their claims and ranked them. The fourth review was stopped by Arthur.
+- Ranking (average position): **data 1.7 = architecture 1.7**, then product 3.3 = skeptic 3.3.
+- Limit: all members are the same model family.
+- **Scope:** only what the front will ask of the backend, and whether today's data supports it. Visuals are Codex's.
+
+**Facts the council settled** (verified by query or code):
+- **The city rule (4.4) would produce 141 panelists, 102 of them with a single receipt** (17×2, 6×3, 3×4, 13×5). The 99 that two members cited is the number of single-receipt cities.
+  - So "buyers" ≈ "receipts": refrigerantes has 31 buyers vs 35 receipts.
+  - Repeat and switching are almost empty.
+  - This **supersedes** the line "141 is enough people" in the review below.
+- **Under 4.4, residence UF ≡ store UF for every receipt.** Persona region, UF and city come from the assigned city (4.4). So a residence quota equals the store filter, and the residence map equals the store map.
+- **The plan contradicts itself on ownership:**
+  - 4.0 says "no separate `receipt_owner` table";
+  - 4.1, 4.2 and 4.4 still describe an external `receipt_owner` that leaves Dynamo unchanged.
+- **Import is still round-robin over 1001–1005.** A reassignment by the city rule breaks on the next import unless assignment also moves into the seed/import path.
+- **`toBindings` binds top-level scalar params only** (`queries/index.ts:51-55`), and DuckDB cannot bind identifiers. The proposal's nested `audience{…}`/`reference` params and the `dimension`/`geoBasis` switches do not fit the registry as written.
+- **Wireframe formula errors:**
+  - In brand view, `rows` divides brand incidence by *all* eligible buyers instead of category buyers, contradicting the proposal's own text.
+  - `brief()` and `investigate()` show "X compradores · Y notas" with no denominator, which breaks 4.5.
+  - The "Diferença absoluta" sort treats a null difference as the full A percentage.
+  - "120 pessoas" is a roster that does not exist here: there is no list of non-uploaders, so N can only be observed buyers.
+- **Source bias:**
+
+  | Source | Receipts | Avg lines | Brand | EAN |
+  |---|---|---|---|---|
+  | AI | 26 | ~2 | 60% | 0% |
+  | Infosimples | 205 | 13.1 | 77% | 45% |
+
+  AI receipts are 11% of R but under 2% of lines, so they dilute incidence without anything on screen saying so.
+- **Thin cells:**
+  - 22 of 27 UFs have receipts, and 10 of those have ≤3.
+  - Store count ≈ receipt count (230 CNPJs for 231 receipts).
+  - The issue-date range spans 2017–2026 (111 receipts in 2025-11, 59 in 2026-12).
+- **Refuted and dropped:** "Coca-Cola is in 23 receipts but 20 refrigerantes". `ILIKE '%coca%'` also matches MOCOCA; by brand it is 20, all refrigerantes.
+
+**Verdicts**
+
+| Item | Verdict | Why / what changes |
+|---|---|---|
+| D1a Query layer (4.1) | **Keep** | Every needed visual fits a registered query. Flat params only. Return the base even with no group. Add a cheap snapshot id to the response. Keep the SQL close to ANSI for a later Athena move. |
+| D1b Category map (4.3) | **Keep, stop investing** | 187 approved, 2 pending. Move the Explorer to `categoryId` before any drill from Categories. |
+| D1c Ownership + `PANELIST` (4.0/4.4) | **Keep in Dynamo, fix the text; timing open** (below) | Remove `receipt_owner` from 4.1/4.2/4.4. If it is done: back up, run it as a one-off CLI, assign by the rule in import too, and don't derive residence from the store city. |
+| D1d Screens (4.6) and rules (4.5) | **Change scope, keep 4.5** | Demo: header → Categories → Brands in a category + store UF → evidence → brief. Price: one same-EAN example only. Overlap/repeat (item 7) waits for real panelists. |
+| D2a One "Explorar compras" flow with lifted state | **Keep as a front decision** | No backend impact beyond the params below. Arthur's call. |
+| D2b Quotas + reference comparison | **Defer** (unanimous) | SEL and age are random by rule, so any A vs B gap is noise with real-looking n/N. At most a "simulado" builder input, never a finding. |
+| D2c Store UF vs residence UF map | **Store UF only** | Residence is a copy (4.4) or noise (Codex's alternative). Show every UF with n/N, and the table before the color. |
+| D2d Evidence + brief | **Keep; evidence first** | Evidence turns aggregates into real receipts. The brief counts receipts with n/N until owners are real. Baskets, store names and panelist ids are internal only. |
+| D2e `audience-incidence` + denominators | **Change** | Several registered ids, not one generic query (see the list below). Each row returns **both units** (`receipts`, `buyers`, and their bases), so the front toggles without a refetch. Brand reach has two labelled bases: category receipts and R. The base carries `undated`, `by_source` and an `excludeAi` option. |
+| D2f Analytics-only owner mapping | **Drop** (unanimous) | It adds no people (141 either way), makes the dashboard and Dynamo disagree, and is replaced as soon as real panel ids arrive. |
+| D2g Increment order | **Change** | Evidence does not depend on ownership, so it moves ahead of quotas and comparison. |
+
+**Revised plan.** Each step lists what the front gets, then whether today's data supports it.
+
+1. **`categories` fixes.**
+   - Front gets: `base{receipts, lines, spend, undated, by_source}` returned even with no group; rows with `group_key` (id, or `raw:<segment>|<category>`) and `open_receipts`; and `snapshot`.
+   - Valid today: **yes**.
+2. **`category-brands {categoryId|groupKey, uf?, from?, to?, excludeAi?}`.**
+   - Front gets: per brand ("sem marca" kept) `receipts, spend, cat_receipts, base_receipts`.
+   - Valid today: **yes**. Shares add up to more than 100% (11/35 receipts have more than one brand), so label that.
+3. **`brand-by-store-uf {categoryId, brand?, from?, to?}`.**
+   - Front gets: all 27 UFs with `n`, `n_cat`, `N`; N = 0 means no base.
+   - Valid today: **partly**. It is real but thin. For example, Coca-Cola in SP is in 7 of 9 refrigerantes receipts (70 receipts in SP); in BA it is 0 of 3.
+4. **Evidence:** `explorer-search` gains `categoryId`, `brand`, `uf` and pagination. Rows carry `source`, `ai_confidence`, and **which lines matched** (to highlight them in `receipt-basket`). Search works inside the selected group.
+   - Valid today: **yes**, internal use.
+5. **`brief-count {same selection}`.**
+   - Front gets: `n_receipts`, `base_receipts`, the rule echoed back, the period, the undated count, and `snapshot`.
+   - Valid today: **yes, in receipts**.
+6. **Decision for Arthur (below).** Then, if chosen, `PANELIST` + reassignment.
+   - Front gets: buyer columns that the same queries already return, plus profile coverage in `sample`.
+   - Valid today: **partly** (simulated, and 102 of 141 panelists have one receipt).
+7. **Quotas / comparison**, as flat cohort params with each cohort's base returned even when empty.
+   - Valid today: **no** as findings.
+
+Also needed by Codex's wireframe, not covered above:
+- Period options from the backend (the available months, plus the undated count) instead of the hardcoded "01–30 nov".
+- A brand catalogue with category ids for the map's brand picker.
+- Client vs internal mode enforced on the server (`investigate()` prints panelist, SEL and residence for every receipt).
+- The "Preços" tab needs pack-size normalization (4.2). Until then it is one example, not a tab.
+
+**Open for Arthur (the council split, and the evidence doesn't settle it):**
+- **When to do the ownership reassignment.**
+  - *Now* (architecture, data, product): it makes "verified buyers" countable, and the demo is labelled simulated anyway.
+  - *Defer until the real panel* (skeptic): it is a destructive Dynamo rewrite with no backup, for a unit nearly equal to receipts, and the work is replaced when real ids arrive.
+  - Either way, steps 1–5 come first and don't depend on it.
+- **Whether to show simulated quotas at all in the demo** (as builder inputs labelled "simulado"), or leave them out.
+- **The merged "Explorar compras" flow vs separate screens.** This is a presentation choice; the backend is the same.
+
+### "Purchase explorer" proposal (GPT) · Claude's integration review, 2026-12-10
+
+Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, not in the repo. Checked against `9ac7239`. **Every item is open; Arthur decides.**
+
+**Claims checked**
+
+| # | Item | Verified | Claude's position |
+|---|---|---|---|
+| 1 | Empty base | **Confirmed.** `categories` with `uf=SP, from=to=2026-11-30` (one AI receipt, 0 lines) returns 0 rows, so the tab says "Nenhuma nota nesse filtro". It should show 1 receipt · 0 lines. 4 receipts have 0 lines (3 AI, 1 Infosimples). | Agree. `FROM base LEFT JOIN grouped ON true`, and the UI reads the base even when no group exists. |
+| 2 | *(new)* Undated receipts | 2 receipts have `issued_on` NULL. Any date filter silently drops them: base 229 of 231. | Report them in the base metadata ("2 notas sem data fora do período"), per 4.5. |
+| 3 | Approval by status, not by id | The rule is right. No effect today (187 approved, 2 pending, 0 proposed). The UI already uses `statuses`, and `open_lines` counts status ≠ approved. | Agree; keep it that way. |
+| 4 | Drill-down key for pending pairs | Partly there already: pending and unmapped rows carry the raw segment and category in `mapped_segment`/`mapped_category`, with `mapped_category_id` NULL. | Make it explicit: `group_key` = id, or `raw:<segment>\|<category>`. |
+| 5 | Open-label notice counts all of the category's receipts | **Confirmed** in `OpenLabels.tsx`. Not visible today, because no category mixes approved and open pairs. Counterexample: the next propose run maps a new "refrigerante" pair (2 receipts) into `refrigerantes` (35 approved). The notice would say 37 notas instead of 2. | Agree. Add an `open_receipts` column. |
+| 6 | Common axis when comparing groups | The per-segment scaling in `CategoryTable` only holds for one group. | Agree. |
+| 7 | The Explorer filters by raw category | Confirmed. | Agree. Add a `categoryId` param to `explorer-search` before any Categories → Explorer drill-down. |
+
+**Answers to the questions**
+
+- **Ownership and profile: I object to the analytics-only owner mapping.**
+  - Sections 4.0 and 4.4 already answer this: the owner is `INVOICE.panelistId`, reassigned by the city rule, and the persona is a `PANELIST` entity.
+  - On the current 231 receipts, the rule gives **141 panelists across 131 cities** (at most 26 receipts in one city). That is enough people for the demo without a second ownership.
+  - A separate mapping would make the dashboard and the app disagree about who bought what, and it would not migrate.
+  - Cost: the delete + re-create in 4.4, with a table backup first (4.0.1).
+  - Unknown SEL or residence: a "não informado" bucket in quotas, kept in all-panel metrics and reported as profile coverage.
+  - Changing profile: v1 has one current profile per panelist. Effective-dated history waits until the real panel provides it.
+  - Real panel IDs replace the mock `PANELIST` IDs; the build does not change.
+- **Can the category SQL support this?** Yes, with fixes 1, 2, 4 and 5 above.
+  - Aliases go through `mapped_category_id`.
+  - Lines without a brand (23.7%) stay visible as "sem marca" in brand views.
+  - The evidence query must return `source` and `ai_confidence` per receipt, as `receipt-basket` already does.
+- **Snapshot pinning:**
+  - Two route calls can straddle a rebuild: each call opens the file, and the build renames it.
+  - So all cohorts go in **one statement per response** (`UNION ALL` of cohorts inside the SQL).
+  - Add a `snapshot` table (build time / id) that every response returns.
+  - Measured on 231 receipts and 2,720 lines (median of 7, including opening the file):
+
+    | Query | Latency | Response size |
+    |---|---|---|
+    | `categories`, 1 cohort | 40 ms | 45 KB |
+    | 2 overlapping cohorts, one statement | 26 ms | 19 KB |
+    | 27-UF brand map | 24 ms | 0.8 KB |
+
+  - Not a constraint now. Benchmark on a synthetic 10k-panelist snapshot before adding any preaggregation.
+- **Brief: the source supports observed buyers only.**
+  - An observed buyer is a panelist with at least one eligible receipt in the period.
+  - There is no roster of panel members who uploaded nothing, so a base of "eligible members including non-buyers" cannot be computed until the real panel arrives.
+  - Brief count = distinct panelists who meet the purchase rule; base = distinct panelists with any eligible receipt.
+  - Client mode: aggregates with n/N only. Baskets, store names and panelist IDs stay internal (4.7, LGPD).
+  - With today's 5 mock owners (about 46 receipts each, across 13–16 UFs), the "Compradores" unit means nothing. It waits for 4.4.
+- **Which wireframe blocks need what:**
+  - *Current snapshot, receipts unit:*
+    - category incidence and gross value (exists);
+    - segment → category → brand drill;
+    - focal-brand map by store UF, with hatching and an n/N table;
+    - evidence list and basket with the AI source;
+    - brief with receipt counts.
+  - *New query:*
+    - base metadata on an empty group;
+    - brands in a category;
+    - brand × store UF;
+    - evidence by `categoryId` / brand / UF;
+    - cohort comparison in one statement.
+  - *Data-model decision (ownership, above):* buyers unit, quotas (SEL, age, residence), residence-UF geography, audience comparison.
+- **Smallest slice Claude would implement first.** None of these steps changes the schema:
+  1. the `categories.sql` fixes (1, 2, 4, 5);
+  2. Brands in a category (4.6 item 3), with the store-UF × brand table and map, in receipts;
+  3. the evidence drill by `categoryId` / brand / UF, reusing `receipt-basket`.
+
+  After that, 4.4 ownership plus `PANELIST`, which unlocks quotas and buyers.
+- **Also open:**
+  - The wireframe merges Explorer, Categories, Brands and the map into one "Explorar compras" flow, while 4.6 keeps separate screens. That is a presentation choice; the query layer above is the same either way.
+  - The "Stitch react-vite-dashboard" skill is not installed in this environment.
+
 - **Impact of keeping raw Infosimples responses local.** Arthur is evaluating this with Codex. Things to weigh:
   - the build script reads them from disk;
   - a cloud checkout has none of them;
@@ -187,6 +351,26 @@ Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so
 - *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
+
+### 2026-12-10 · Claude · Council review of the plan and of the Codex proposal
+
+- **New skill:** `~/.claude/skills/llm-council`. It is Karpathy's 3-stage method run with subagents, because the original repo is an OpenRouter web app, not a skill.
+- **Result:** in [Open questions](#open-questions), first block: verdicts, revised plan and the answer to Codex. No code changed.
+- **Key changes to the plan:**
+  - evidence moves ahead of quotas;
+  - store UF only, no residence map;
+  - comparison is deferred;
+  - several registered queries, each returning both units;
+  - the 4.0/4.4 text contradiction on `receipt_owner` must be fixed.
+- **Next:** Arthur decides the ownership timing. Steps 1–5 of the revised plan can start regardless.
+
+### 2026-12-10 · Claude · Review of GPT's "Purchase explorer" proposal
+
+- Checked each claim against `9ac7239` and the snapshot, by running the queries directly (no code changed). The findings, answers and measured latency are in [Open questions](#open-questions).
+- **Confirmed:** the empty base (0 rows for one receipt with 0 lines) and the open-label receipt count.
+- **New:** 2 undated receipts drop silently out of any date filter.
+- **Objection:** the analytics-only owner mapping. The 4.4 city rule gives 141 panelists on the current data.
+- **Next, pending Arthur:** the slice of `categories.sql` fixes, then Brands in a category with the store-UF map, then evidence drill-down.
 
 ### 2026-12-10 · Claude · Category map (4.3) and Categories screen (4.6 item 2)
 
