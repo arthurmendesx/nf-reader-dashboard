@@ -15,6 +15,7 @@ export const SampleHeader = () => {
 
   const facts = [
     [sample.receipts, "notas reais"],
+    [sample.ai_receipts, "lidas por IA"],
     [sample.lines, "linhas de item"],
     [sample.stores, "lojas"],
     [sample.states, "UFs"],

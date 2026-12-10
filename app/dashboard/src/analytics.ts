@@ -20,6 +20,7 @@ export const query = async <T>(queryId: string, params: object = {}) => {
 
 export type Sample = {
   receipts: number;
+  ai_receipts: number;
   lines: number;
   stores: number;
   panelists: number;
@@ -36,6 +37,7 @@ export type Line = {
   issued_on: string | null;
   store_uf: string | null;
   store_city: string | null;
+  city_source: "registry" | "receipt" | null;
   issuer_cnpj: string;
   issuer_name: string | null;
   panelist_id: number;
@@ -50,9 +52,16 @@ export type Line = {
   line_total: number | null;
 };
 
-export type Bucket = "identified" | "description" | "all";
+export type Bucket = "ean" | "identified" | "description" | "all";
 
 export type SearchLine = Line & { bucket: Bucket };
+
+// What was paid: line totals minus receipt-level discounts.
+export type BasketLine = Line & {
+  receipt_paid: number | null;
+  source: "infosimples" | "ai";
+  ai_confidence: number | null;
+};
 
 export type FilterKind = "segment" | "category" | "brand" | "uf";
 

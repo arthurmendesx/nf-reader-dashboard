@@ -123,8 +123,9 @@ export class BrasilApiProvider implements IBrasilApiProvider {
 
       const info = await this.fetchRemote(cnpj);
 
-      if (info.status === 200 || info.status === 404) {
-        entries[cnpj] = info; // transient failures stay out of the cache
+      // Transient failures and a registry without a city stay out, so they are asked again.
+      if ((info.status === 200 && info.municipio) || info.status === 404) {
+        entries[cnpj] = info;
         await this.saveCache(entries);
       }
 

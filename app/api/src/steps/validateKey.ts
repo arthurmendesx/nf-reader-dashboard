@@ -6,7 +6,7 @@ const VALID_STATE_CODES = new Set([
   ...[31, 32, 33, 35, 41, 42, 43, 50, 51, 52, 53],
 ]);
 
-const isCnpjCheckDigitValid = (cnpj: string) => {
+export const isCnpjCheckDigitValid = (cnpj: string) => {
   if (!/^\d+$/.test(cnpj)) return true; // alphanumeric CNPJ: not rejected
   if (cnpj.length !== 14 || new Set(cnpj).size === 1) return false;
 

@@ -9,6 +9,8 @@ import { startPoller, startServer } from "./local/index.js";
 import { importLegacy } from "./legacy/importLegacy.js";
 import { type Deps, runBatch } from "./orchestrator/index.js";
 import { runRagClassify, runRagEvaluate, runRagReset } from "./rag/commands.js";
+import { importAiReceipts } from "./triage/importAiReceipts.js";
+import { readReceipts } from "./triage/readReceipts.js";
 import { backfillCompanies } from "./seed/companies.js";
 import { seedPurchasedItems } from "./seed/purchasedItems.js";
 import { inject } from "./injectors/index.js";
@@ -28,6 +30,8 @@ const USAGE = `Usage:
   pnpm pipeline rag-reset   # deletes every PRODUCT and the vectors file
   pnpm pipeline serve       # HTTP routes + queue poller (LocalStack), for the web camera
   pnpm pipeline companies-backfill  # COMPANY (BrasilAPI) for every redeemed store
+  pnpm pipeline read-receipts --dir <images> --images <list.txt> --out <dir>  # AI transcription for photos without QR
+  pnpm pipeline import-ai-receipts --dir <triage dir>  # AI-read receipts with a valid key -> DynamoDB
   pnpm pipeline analytics-build  # DynamoDB + data/raw -> data/analytics/analytics.duckdb`;
 
 const { positionals, values } = parseArgs({
@@ -51,6 +55,9 @@ const { positionals, values } = parseArgs({
     limit: { type: "string" },
     invoices: { type: "string" },
     "top-k": { type: "string" },
+
+    dir: { type: "string" },
+    out: { type: "string" },
   },
 });
 
@@ -157,7 +164,22 @@ const main = async () => {
   } else if (command === "run") await run();
   else if (command === "companies-backfill")
     console.log(await backfillCompanies());
-  else if (command === "analytics-build")
+  else if (command === "read-receipts") {
+    if (!values.dir || !values.images || !values.out)
+      throw new Error("read-receipts needs --dir, --images and --out");
+
+    console.log(
+      await readReceipts({
+        dir: values.dir,
+        images: await readImageList(values.images),
+        outDir: values.out,
+      }),
+    );
+  } else if (command === "import-ai-receipts") {
+    if (!values.dir) throw new Error("import-ai-receipts needs --dir");
+
+    console.log(await importAiReceipts(values.dir));
+  } else if (command === "analytics-build")
     console.log(JSON.stringify(await buildAnalytics(), null, 2));
   else if (command === "serve") {
     startServer();

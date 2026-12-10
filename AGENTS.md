@@ -188,6 +188,51 @@ Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so
 
 ## Task log
 
+### 2026-12-10 · Claude · Q1 triage (9 Dec batch) and AI receipt reader
+
+- **Input:** 202 images in `~/offer/nf/nf/q1-2026-12-09`; outputs in `app/api/data/triage/q1-2026-12-09/` (gitignored). The report is `triagem.md` and the consolidated data is `triage.json`.
+- **Result:**
+  - 45 have a readable QR (38 unique keys, 1 already in `data/raw`);
+  - 89 are receipts without a QR (54 NFC-e, 34 NF-e, 1 CF-e SAT);
+  - 5 are NFS-e;
+  - 63 are not receipts.
+  - One manual override: a screenshot of an NF-e lookup that the AI called `other_document`.
+- **New `providers/aiReceiptReader`:** one vision call (`LLM_QR_READER_MODEL`) classifies the document and, for a receipt, transcribes the issuer, date, printed key, items and totals. It is never asked for the CPF. Cost was US$ 1.60 for 157 images.
+- **New `steps/receiptConfidence.ts`:** a 0–1 score built from objective checks (items vs total, line arithmetic, CNPJ and key check digits, completeness, date) plus the model's own rating. Result: 50 high, 27 medium, 11 low. Tested in `test/receiptConfidence.test.ts`.
+- **New CLI:** `pnpm pipeline read-receipts --dir --images --out`, which is resumable (one JSON per image).
+- `isCnpjCheckDigitValid` is now exported from `steps/validateKey.ts`.
+- **Infosimples (Arthur approved sending the printed keys too):**
+  - 62 unique NFC-e keys, from QR and printed, went through `POST /submissions` with mock panelists 1001–1005.
+  - 58 done, 2 `state_requires_login` (DF), 1 `already_redeemed`, 1 Infosimples 620 (permanent and billed, not retried). 58 queries cost R$ 14.50; 561 items were classified.
+  - The snapshot was rebuilt with 205 receipts, all with a city.
+- **Open:**
+  - NF-e (model 55) has no Infosimples route. There are 25 keys, and they stay AI-only, like the 4 rejected NFC-e.
+  - The 39 AI-read receipts **without** an access key stay in files only. The key is the INVOICE identity, the UF source, the product `cnpjRoot` and the dedupe; a keyless receipt needs its own identity model.
+- **AI receipts stored (Arthur approved):**
+  - `INVOICE.aiReading = { image, confidence, invoice: NormalizedInvoice }`. When it is absent, the line-level invoice is the Infosimples answer in `data/raw`.
+  - `pnpm pipeline import-ai-receipts --dir <triage dir>` (`src/triage/importAiReceipts.ts`) takes no-QR receipts that have a valid printed key and were not answered by Infosimples. For each one it runs `ensureCompany`, then `redeem` with `toRedeemedItems`, then `classifyInvoice`. The issuer CNPJ comes from the key, not the transcription. Mock panelists are round-robin. Safe to rerun.
+  - `classifyInvoice` (`src/rag/classifyInvoice.ts`) was extracted from `CLASSIFY_INVOICE_ITEMS`; the handler and the import both use it.
+  - Result: 26 imported. One more was skipped because it is the same key photographed twice. The 2 DF NFC-e came through QR, so they have no AI transcription and are not stored.
+  - Build: AI receipts use `aiReading.invoice` instead of raw. `receipt.source` is `infosimples` | `ai`, plus `ai_confidence`. `receipt_paid` is the transcribed total.
+  - Snapshot: 231 receipts (205 Infosimples + 26 AI, average confidence 0.85), 48 AI lines (29 with a brand).
+  - Dashboard: the header shows "lidas por IA", and the basket shows the AI source and its confidence. Not checked in the browser.
+
+### 2026-12-09 · Claude · Codex review of 38bf48f (six fixes)
+
+- **Spend was gross.** `normalizeInvoice.total` reads `valor_total`, which is gross in some layouts (PR fixture: 118.93 gross, 116.42 paid) and net in others.
+  - The build now writes `receipt.receipt_paid` = `valor_a_pagar` ?? `totais.valor_nfe` ?? the normalized total. `receipt_total` was removed.
+  - Result: 51 receipts carry a receipt-level discount, R$ 1,013.76 in total. The earlier figure, R$ 340, was undercounted because it compared against the ambiguous total.
+  - Bucket cards say "valor bruto das linhas"; the basket shows paid and gross. The discount is never split across lines or brands.
+- **Header** counts receipts, stores, UFs, panelists and period from `receipt`, and item facts from `v_line`. It now shows 147 receipts, including the one with no lines.
+- **Build aborts before the rename** when a raw file is missing, is invalid JSON, or has no `data[0]`. Verified for all three cases with a redeemed receipt: the snapshot stayed byte-identical, and the raw file was restored.
+- **New bucket `ean`** ("Produto identificado por EAN"), separate from `identified`, so a matching EAN with no brand does not count as a confirmed brand. 84 lines have an EAN but no brand.
+- **City provenance:** `receipt` has `city_registry`, `city_receipt` and `city_source` (`registry` | `receipt`); `store_city` is still BrasilAPI first. All 147 receipts are `registry`, with 3 mismatches. The basket shows the source.
+- **COMPANY without a city is looked up again:**
+  - `ensureCompany` returns `known` only when `city` is set. If BrasilAPI is down, an incomplete COMPANY stays `known`.
+  - The provider file cache no longer stores a 200 answer without `municipio`.
+  - Tests: `test/companies.test.ts` (3 tests, including two successive answers for the same CNPJ).
+- **Not verified in the browser** after these changes; API and dashboard `tsc` are clean.
+
 ### 2026-12-09 · Claude · COMPANY entity and store city via BrasilAPI
 
 - **Review fixes:** removed the duplicated `src/analytics/stateCodes.ts`; the build now imports `STATE_ABBREVIATION_MAP` from `src/steps/routing.ts`. The build already used the existing `toProductCode`, which includes the MG description hash; nothing new there.

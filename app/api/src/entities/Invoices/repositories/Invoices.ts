@@ -1,6 +1,6 @@
 import { dynamodbProvider, schema, table } from "../../_database/index.js";
 import { type PurchasedItem, ePurchasedItem } from "../../Panelists/index.js";
-import { type Invoice, eInvoice } from "../schema/index.js";
+import { type AIReading, type Invoice, eInvoice } from "../schema/index.js";
 
 // DynamoDB transactions take at most 100 operations: the invoice + its items.
 const MAX_ITEMS = 99;
@@ -8,6 +8,7 @@ const MAX_ITEMS = 99;
 type RedeemParams = {
   panelistId: number;
   accessKey: string;
+  aiReading?: AIReading;
   items: Omit<PurchasedItem, "panelistId" | "accessKey">[];
 };
 
@@ -39,12 +40,16 @@ export class InvoicesRepository {
   }
 
   // Throws TransactionCanceledException when any panelist already redeemed the access key.
-  async redeem({ panelistId, accessKey, items }: RedeemParams) {
+  async redeem({ panelistId, accessKey, aiReading, items }: RedeemParams) {
     if (items.length > MAX_ITEMS)
       throw new Error(`invoice ${accessKey} has more than ${MAX_ITEMS} items`);
 
     const [invoice, ...purchasedItems] = table.ejectTransactParams([
-      eInvoice.transactCreateParams({ accessKey, panelistId }),
+      eInvoice.transactCreateParams({
+        accessKey,
+        panelistId,
+        ...(aiReading && { aiReading }),
+      }),
 
       ...items.map((item) =>
         ePurchasedItem.transactCreateParams({ ...item, panelistId, accessKey }),

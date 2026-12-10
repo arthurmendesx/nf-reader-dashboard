@@ -11,9 +11,14 @@ export const FILTERS: { kind: FilterKind; label: string }[] = [
 ];
 
 export const BUCKETS: Record<Bucket, { label: string; hint: string; className: string }> = {
+  ean: {
+    label: "Produto identificado por EAN",
+    hint: "o EAN é exatamente o buscado; a marca pode não ter sido classificada",
+    className: "done",
+  },
   identified: {
     label: "Marca identificada",
-    hint: "o classificador confirmou a marca, ou o EAN é exatamente o buscado",
+    hint: "o classificador confirmou a marca",
     className: "done",
   },
   description: {

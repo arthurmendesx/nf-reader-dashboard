@@ -3,7 +3,8 @@ import { type Bucket, type SearchLine, countDistinct } from "../../analytics";
 
 import { BUCKETS } from "./config";
 
-// One card per bucket, each with its own base: lines, receipts, stores and spend.
+// One card per bucket, each with its own base: lines, receipts, stores and gross value.
+// Gross, because a receipt-level discount cannot be assigned to any line.
 export const BucketCards = ({
   lines,
   selected,
@@ -38,7 +39,7 @@ export const BucketCards = ({
               {countDistinct(bucketLines, ({ issuer_cnpj }) => issuer_cnpj)} lojas ·{" "}
               {countDistinct(bucketLines, ({ store_uf }) => store_uf)} UFs
             </span>
-            <span>{money(sum(bucketLines, ({ line_total }) => line_total ?? 0))} gastos</span>
+            <span>{money(sum(bucketLines, ({ line_total }) => line_total ?? 0))} valor bruto das linhas</span>
             <span className="muted">{hint}</span>
           </button>
         );

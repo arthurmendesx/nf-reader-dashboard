@@ -33,13 +33,26 @@ const toRawCity = (data: Obj) =>
     asObject(data.emitente).municipio ?? asObject(asObject(data.nfe).emitente).municipio,
   );
 
+const toNumber = (value: unknown) => (typeof value === "number" ? value : null);
+
+// What the panelist paid. `valor_a_pagar` (NFC-e) and `totais.valor_nfe` (NF-e) are net of
+// receipt-level discounts. `valor_total` is gross in some layouts and net in others, so it is
+// only the last resort, through the normalized total.
+const toPaidTotal = (data: Obj, normalizedTotal: number | null) =>
+  toNumber(data.normalizado_valor_a_pagar) ??
+  toNumber(asObject(data.totais).normalizado_valor_nfe) ??
+  normalizedTotal;
+
+// A missing file, invalid JSON or a response without `data[0]` all mean the line-level
+// invoice is not there.
 const readRaw = async (accessKey: string) => {
   try {
     const response = JSON.parse(
       await readFile(join(paths.raw, `${accessKey}.json`), "utf8"),
     );
+    const data = asObject(response.data?.[0]);
 
-    return asObject(response.data?.[0]);
+    return Object.keys(data).length ? data : null;
   } catch {
     return null;
   }
@@ -58,8 +71,13 @@ const TABLES = {
     issuer_name: "VARCHAR",
     store_uf: "VARCHAR",
     store_city: "VARCHAR",
+    city_source: "VARCHAR",
+    city_registry: "VARCHAR",
+    city_receipt: "VARCHAR",
     store_cnae: "VARCHAR",
-    receipt_total: "DOUBLE",
+    receipt_paid: "DOUBLE",
+    source: "VARCHAR",
+    ai_confidence: "DOUBLE",
   },
   receipt_line: {
     access_key: "VARCHAR",
@@ -95,7 +113,8 @@ const VIEWS = `
   SELECT
     l.*,
     r.panelist_id, r.issued_on, r.key_month, r.issuer_cnpj, r.issuer_name,
-    r.store_uf, r.store_city, r.store_cnae,
+    r.store_uf, r.store_city, r.city_source, r.store_cnae, r.receipt_paid,
+    r.source, r.ai_confidence,
     p.brand, p.category, p.segment, p.confidence, p.needs_review,
     upper(strip_accents(coalesce(l.description, ''))) AS description_norm,
     upper(strip_accents(coalesce(p.brand, ''))) AS brand_norm
@@ -126,16 +145,19 @@ export const buildAnalytics = async () => {
   const rows: Record<TableName, Obj[]> = { receipt: [], receipt_line: [], product: [] };
   const missingRaw: string[] = [];
 
-  for (const { accessKey, panelistId, redeemedAt } of invoices) {
-    const data = await readRaw(accessKey);
+  for (const { accessKey, panelistId, redeemedAt, aiReading } of invoices) {
+    // An AI-read receipt has no raw answer: its transcription is the line-level invoice.
+    const data = aiReading ? null : await readRaw(accessKey);
 
-    if (!data) {
+    if (!aiReading && !data) {
       missingRaw.push(accessKey);
       continue;
     }
 
-    const invoice = normalizeInvoice(data);
+    const invoice = aiReading?.invoice ?? normalizeInvoice(data!);
     const company = companyByCnpj.get(accessKey.slice(6, 20));
+    const cityRegistry = toCityName(company?.city);
+    const cityReceipt = data && toRawCity(data);
 
     rows.receipt.push({
       access_key: accessKey,
@@ -144,11 +166,16 @@ export const buildAnalytics = async () => {
       issued_on: invoice.issueDate || null,
       key_month: `20${accessKey.slice(2, 4)}-${accessKey.slice(4, 6)}`,
       issuer_cnpj: accessKey.slice(6, 20),
-      issuer_name: invoice.issuerName || null,
+      issuer_name: invoice.issuerName || company?.name || null,
       store_uf: STATE_ABBREVIATION_MAP[accessKey.slice(0, 2)] ?? null,
-      store_city: toCityName(company?.city) ?? toRawCity(data),
+      store_city: cityRegistry ?? cityReceipt,
+      city_source: (cityRegistry && "registry") || (cityReceipt && "receipt") || null,
+      city_registry: cityRegistry,
+      city_receipt: cityReceipt,
       store_cnae: company?.cnaeDescription ?? null,
-      receipt_total: invoice.total,
+      receipt_paid: data ? toPaidTotal(data, invoice.total) : invoice.total,
+      source: aiReading ? "ai" : "infosimples",
+      ai_confidence: aiReading?.confidence ?? null,
     });
 
     for (const item of invoice.items)
@@ -176,6 +203,12 @@ export const buildAnalytics = async () => {
       confidence: product.confidence,
       needs_review: product.needsReview,
     });
+
+  // A partial snapshot would publish wrong totals; the last complete one stays in place.
+  if (missingRaw.length)
+    throw new Error(
+      `analytics-build aborted: ${missingRaw.length} receipt(s) without raw data: ${missingRaw.join(", ")}`,
+    );
 
   await mkdir(paths.analytics, { recursive: true });
 
@@ -217,8 +250,11 @@ export const buildAnalytics = async () => {
     file: paths.analyticsDb,
     receipts: rows.receipt.length,
     withCity: rows.receipt.filter(({ store_city }) => store_city).length,
+    cityMismatch: rows.receipt.filter(
+      ({ city_registry, city_receipt }) =>
+        city_registry && city_receipt && city_registry !== city_receipt,
+    ).length,
     lines: rows.receipt_line.length,
     products: rows.product.length,
-    missingRaw,
   };
 };
