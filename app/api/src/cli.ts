@@ -2,8 +2,16 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
+import { z } from "zod";
+
 import { paths } from "./config.js";
 import { buildAnalytics } from "./analytics/build.js";
+import {
+  approveCategoryMap,
+  proposeCategoryMap,
+  setCategoryMapping,
+} from "./analytics/categoryMap.js";
+import { PRODUCT_SEGMENTS } from "./entities/Products/index.js";
 import { exportInvoices } from "./export/exportInvoices.js";
 import { startPoller, startServer } from "./local/index.js";
 import { importLegacy } from "./legacy/importLegacy.js";
@@ -32,7 +40,10 @@ const USAGE = `Usage:
   pnpm pipeline companies-backfill  # COMPANY (BrasilAPI) for every redeemed store
   pnpm pipeline read-receipts --dir <images> --images <list.txt> --out <dir>  # AI transcription for photos without QR
   pnpm pipeline import-ai-receipts --dir <triage dir>  # AI-read receipts with a valid key -> DynamoDB
-  pnpm pipeline analytics-build  # DynamoDB + data/raw -> data/analytics/analytics.duckdb`;
+  pnpm pipeline analytics-build  # DynamoDB + data/raw -> data/analytics/analytics.duckdb
+  pnpm pipeline category-map-propose  # LLM maps raw labels not mapped yet -> CATEGORY_MAPPING (proposed)
+  pnpm pipeline category-map-set --segment <raw> --category <raw> --to <categoryId>  # review correction
+  pnpm pipeline category-map-approve  # after review: proposed -> approved`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -58,6 +69,10 @@ const { positionals, values } = parseArgs({
 
     dir: { type: "string" },
     out: { type: "string" },
+
+    segment: { type: "string" },
+    category: { type: "string" },
+    to: { type: "string" },
   },
 });
 
@@ -181,6 +196,20 @@ const main = async () => {
     console.log(await importAiReceipts(values.dir));
   } else if (command === "analytics-build")
     console.log(JSON.stringify(await buildAnalytics(), null, 2));
+  else if (command === "category-map-propose") console.log(await proposeCategoryMap());
+  else if (command === "category-map-approve") console.log(await approveCategoryMap());
+  else if (command === "category-map-set") {
+    if (!values.segment || !values.category || !values.to)
+      throw new Error("category-map-set needs --segment, --category and --to <categoryId>");
+
+    console.log(
+      await setCategoryMapping({
+        rawSegment: z.enum(PRODUCT_SEGMENTS).parse(values.segment),
+        rawCategory: values.category,
+        categoryId: values.to,
+      }),
+    );
+  }
   else if (command === "serve") {
     startServer();
     await startPoller();

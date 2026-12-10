@@ -100,6 +100,14 @@ const TABLES = {
     confidence: "DOUBLE",
     needs_review: "BOOLEAN",
   },
+  category_mapping: {
+    raw_segment: "VARCHAR",
+    raw_category: "VARCHAR",
+    category_id: "VARCHAR",
+    label: "VARCHAR",
+    segment: "VARCHAR",
+    status: "VARCHAR",
+  },
 } as const;
 
 type TableName = keyof typeof TABLES;
@@ -117,32 +125,55 @@ const VIEWS = `
     r.source, r.ai_confidence,
     p.brand, p.category, p.segment, p.confidence, p.needs_review,
     upper(strip_accents(coalesce(l.description, ''))) AS description_norm,
-    upper(strip_accents(coalesce(p.brand, ''))) AS brand_norm
+    upper(strip_accents(coalesce(p.brand, ''))) AS brand_norm,
+    -- The dashboard groups by the mapped category. A pending or unmapped raw label keeps
+    -- its own segment and name, with no id, so it stays visible and countable.
+    CASE WHEN m.status <> 'pending' THEN m.category_id END AS mapped_category_id,
+    CASE WHEN m.status <> 'pending' THEN m.label ELSE p.category END AS mapped_category,
+    CASE WHEN m.status <> 'pending' THEN m.segment ELSE p.segment END AS mapped_segment,
+    CASE WHEN p.category IS NOT NULL THEN coalesce(m.status, 'unmapped') END AS mapping_status
   FROM receipt_line l
   JOIN receipt r USING (access_key)
   LEFT JOIN product p
-    ON p.cnpj_root = substr(l.access_key, 7, 8) AND p.product_code = l.product_code;
+    ON p.cnpj_root = substr(l.access_key, 7, 8) AND p.product_code = l.product_code
+  LEFT JOIN category_mapping m
+    ON m.raw_segment = p.segment AND m.raw_category = p.category;
 `;
 
 // Rebuilds the analytics snapshot from DynamoDB (what was redeemed and classified) and
 // data/raw (the line-level invoice). Writes a temp file and renames it, so a reader never
 // sees a half-built database.
 export const buildAnalytics = async () => {
-  const { InvoicesRepository, ProductsRepository, CompaniesRepository } = inject.provide(
-    "InvoicesRepository",
-    "ProductsRepository",
-    "CompaniesRepository",
-  );
+  const { InvoicesRepository, ProductsRepository, CompaniesRepository, CategoriesRepository } =
+    inject.provide(
+      "InvoicesRepository",
+      "ProductsRepository",
+      "CompaniesRepository",
+      "CategoriesRepository",
+    );
 
-  const [invoices, products, companies] = await Promise.all([
+  const [invoices, products, companies, mappings] = await Promise.all([
     InvoicesRepository.listInvoices(),
     ProductsRepository.listProducts(),
     CompaniesRepository.listCompanies(),
+    CategoriesRepository.listMappings(),
   ]);
 
   const companyByCnpj = new Map(companies.map((company) => [company.cnpj, company]));
 
-  const rows: Record<TableName, Obj[]> = { receipt: [], receipt_line: [], product: [] };
+  const rows: Record<TableName, Obj[]> = {
+    receipt: [],
+    receipt_line: [],
+    product: [],
+    category_mapping: mappings.map((mapping) => ({
+      raw_segment: mapping.rawSegment,
+      raw_category: mapping.rawCategory,
+      category_id: mapping.categoryId,
+      label: mapping.label,
+      segment: mapping.segment,
+      status: mapping.status,
+    })),
+  };
   const missingRaw: string[] = [];
 
   for (const { accessKey, panelistId, redeemedAt, aiReading } of invoices) {
@@ -256,5 +287,6 @@ export const buildAnalytics = async () => {
     ).length,
     lines: rows.receipt_line.length,
     products: rows.product.length,
+    categoryMappings: rows.category_mapping.length,
   };
 };

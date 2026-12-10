@@ -29,6 +29,11 @@ const QUERIES = {
     }),
   },
 
+  categories: {
+    file: "categories.sql",
+    params: z.object({ uf: optionalText, from: optionalDate, to: optionalDate }),
+  },
+
   "receipt-basket": {
     file: "receipt-basket.sql",
     params: z.object({ accessKey: z.string().regex(/^\d{44}$/) }),

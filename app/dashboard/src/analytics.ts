@@ -63,6 +63,29 @@ export type BasketLine = Line & {
   ai_confidence: number | null;
 };
 
+export type MappingStatus = "approved" | "proposed" | "pending" | "unmapped";
+
+// One row per segment and one per mapped category inside it, each with the base R.
+// A null segment is the unclassified lines.
+export type CategoryRow = {
+  level: "segment" | "category";
+  segment: string | null;
+  category_id: string | null;
+  category: string | null;
+  receipts: number;
+  stores: number;
+  lines: number;
+  spend: number;
+  open_lines: number;
+  statuses: (MappingStatus | null)[];
+  base_receipts: number;
+  base_lines: number;
+  base_spend: number;
+};
+
+export const percent = (part: number, whole: number) =>
+  whole ? `${((100 * part) / whole).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—";
+
 export type FilterKind = "segment" | "category" | "brand" | "uf";
 
 export type FilterOption = { kind: FilterKind; value: string; lines: number };

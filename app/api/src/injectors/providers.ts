@@ -1,3 +1,4 @@
+import { AICategoryMapperProvider } from "../providers/aiCategoryMapper/index.js";
 import { AIEmbeddingProvider } from "../providers/aiEmbedding/index.js";
 import { AIKeyReaderProvider } from "../providers/aiKeyReader/index.js";
 import { AIReceiptReaderProvider } from "../providers/aiReceiptReader/index.js";
@@ -18,6 +19,7 @@ export const providers = new Injector({
   AIReceiptReaderProvider,
   AIEmbeddingProvider,
   AIProductClassifierProvider,
+  AICategoryMapperProvider,
 
   BrasilApiProvider,
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { API_URL } from "./api";
+import { CategoriesTab } from "./tabs/Categories";
 import { ExplorerTab } from "./tabs/Explorer";
 import { InvoicesTab } from "./tabs/Invoices";
 import { ItemsTab } from "./tabs/Items";
@@ -9,6 +10,7 @@ import { SubmissionsTab } from "./tabs/Submissions";
 
 const TABS = {
   explorer: { label: "Explorador", Component: ExplorerTab },
+  categories: { label: "Categorias", Component: CategoriesTab },
   submissions: { label: "Envios", Component: SubmissionsTab },
   items: { label: "Itens comprados", Component: ItemsTab },
   products: { label: "Catálogo", Component: ProductsTab },

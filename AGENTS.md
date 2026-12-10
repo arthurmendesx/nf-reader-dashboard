@@ -84,7 +84,7 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 | `receipt` | one per access key | `access_key, issued_on, issuer_cnpj, issuer_name, store_uf, store_city, receipt_total, raw` |
 | `receipt_line` | `(access_key, line_no)` | `item_code, description_raw, quantity, unit, unit_price, line_total, line_discount, line_net, ean, ncm, size_value, size_unit, pack_count` |
 | `product_classification` | `(cnpj_root, item_code)` | `brand_raw, brand, segment, category_raw, category_id, confidence, needs_review` (left join; a missing match stays visible as unclassified) |
-| `category_map` | `category_raw` | `category_id, segment, display_label, parent` |
+| `category_map` | `(raw_segment, raw_category)` | `category_id, segment, label, status` (built: `category_mapping`, from the `CATEGORY_MAPPING` entity; no `parent` yet) |
 | `brand_alias` | normalized alias | `brand` |
 | `receipt_owner` | access key | `panelist_id` (simulated, see 4.4) |
 | `persona` | panelist | `region, uf, city, socio_class, age_band, gender` (simulated) |
@@ -187,6 +187,22 @@ Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so
 - *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
+
+### 2026-12-10 · Claude · Category map (4.3) and Categories screen (4.6 item 2)
+
+- **Order (Arthur):** map first, then the screen. The screen never groups by the raw label.
+- **`CATEGORY_MAPPING` entity** (`src/entities/Categories/`), one item per raw pair: `rawSegment, rawCategory → categoryId, label, segment, status (proposed | approved | pending), reason`.
+  - **Key deviation from 4.2:** keyed by `(rawSegment, rawCategory)`, not `category_raw` alone. 12 raw labels appear under two segments, and a pair can need a different target (pet `medicamentos` → `medicamentos para pets`).
+  - A `categoryId` has one segment; the proposal is rejected if it breaks that, or if the model drops, adds or repeats a pair.
+- **`providers/aiCategoryMapper`** (one LLM call, `LLM_CLASSIFIER_MODEL`, strict JSON schema, prompt in `utils.ts`). Merges only true synonyms; no parent groups.
+- **CLI:** `category-map-propose` (only unmapped pairs, so reruns cover new labels and reuse existing ids), `category-map-set --segment --category --to <categoryId>` (review correction, approved), `category-map-approve`.
+- **Result:** 189 pairs → 176 categories. 13 merges (`massas`→`macarrões`, `sacos para lixo`→`sacos de lixo`, 11 labels split across segments). `ervas-mate` → bebidas. `artigos diversos` (casa + outros) stays **pending**. One correction in review: higiene `sabões` (a Palmolive liquid hand soap) → `sabonetes` instead of limpeza `sabões`. 2.4k in / 10k out tokens.
+- **Build:** new table `category_mapping`; `v_line` adds `mapped_category_id`, `mapped_category`, `mapped_segment`, `mapping_status`. Pending or unmapped labels keep the raw name and segment, with no id. Raw `segment`/`category` are unchanged (the Explorer still uses them).
+- **Query `categories`** (`uf`, `from`, `to` define R): one row per segment and per mapped category (`GROUPING SETS`), with receipts, stores, lines, gross spend, `open_lines` (not approved) and the base `R` (receipts, lines, spend) on every row.
+- **Dashboard tab "Categorias"** (`src/tabs/Categories/`): filters, two segment charts (incidence "x de N", spend share) from the `METRICS` config, a notice listing the lines outside the reviewed map, and the category table of the clicked segment.
+- **Verified:** API and dashboard `tsc` are clean. In the browser (test API :3334, Vite :5175, both stopped afterwards): segment drill-down, UF = SP filter (base 70 receipts), and no console errors after a reload. The running `pnpm pipeline serve` on :3333 must be restarted to get the new query.
+- **Not committed.**
+- **Next:** Brands in a category (4.6 item 3); then point the Explorer's category filter at `mapped_category`; `brand_alias`.
 
 ### 2026-12-10 · Claude · Codex review of 1a59999 (AI import)
 
