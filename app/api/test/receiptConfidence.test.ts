@@ -38,6 +38,13 @@ describe("scoreReceiptReading", () => {
     expect(score).toBeLessThan(scoreReceiptReading(reading(), today).score);
   });
 
+  it("fails the date check for a day that does not exist", () => {
+    const { checks, score } = scoreReceiptReading(reading({ issue_date: "2026-02-30" }), today);
+
+    expect(checks.dateValid).toBe("fail");
+    expect(score).toBeLessThan(1);
+  });
+
   it("is low with no items, an invalid CNPJ and an unsure model", () => {
     const { level } = scoreReceiptReading(
       reading({ items: [], issuer_cnpj: "11111111111111", confidence: "low" }),

@@ -6,6 +6,8 @@ import { toRedeemedItems } from "../entities/Invoices/index.js";
 import { inject } from "../injectors/index.js";
 import type { ReceiptReading } from "../providers/aiReceiptReader/index.js";
 import { classifyInvoice } from "../rag/index.js";
+import { toCalendarDate } from "../steps/receiptConfidence.js";
+import { validateKey } from "../steps/validateKey.js";
 import type { NormalizedInvoice } from "../types.js";
 
 type TriageRow = {
@@ -17,7 +19,54 @@ type TriageRow = {
 
 type AiFile = { reading: ReceiptReading; confidence: { score: number } | null };
 
+type ImportDeps = Pick<
+  ReturnType<typeof provideDeps>,
+  | "InvoicesRepository"
+  | "PanelistsRepository"
+  | "CompaniesRepository"
+  | "BrasilApiProvider"
+> & {
+  classify: (invoice: {
+    panelistId: number;
+    accessKey: string;
+  }) => Promise<unknown>;
+};
+
 const MOCK_PANELISTS = [1001, 1002, 1003, 1004, 1005];
+
+const KEY_MODELS = ["55", "59", "65"];
+
+const provideDeps = () =>
+  inject.provide(
+    "InvoicesRepository",
+    "PanelistsRepository",
+    "ProductsRepository",
+    "CompaniesRepository",
+    "BrasilApiProvider",
+    "AIEmbeddingProvider",
+    "VectorStoreProvider",
+    "AIProductClassifierProvider",
+  );
+
+export const resolveAccessKey = (
+  printedKey: string,
+  reading: ReceiptReading,
+) => {
+  const printed = validateKey(printedKey, { models: KEY_MODELS });
+
+  if (!printed.ok) return { error: `printed_key_${printed.reason}` } as const;
+
+  const transcribed = reading.access_key?.replace(/\D/g, "") ?? null;
+
+  if (
+    transcribed &&
+    validateKey(transcribed, { models: KEY_MODELS }).ok &&
+    transcribed !== printedKey
+  )
+    return { error: "key_mismatch" } as const;
+
+  return { accessKey: printedKey };
+};
 
 // The key is authoritative for the issuer: it was validated, the transcribed CNPJ was not.
 const toNormalizedInvoice = (
@@ -28,7 +77,7 @@ const toNormalizedInvoice = (
 
   issuerCnpj: accessKey.slice(6, 20),
   issuerName: reading.issuer_name ?? "",
-  issueDate: reading.issue_date ?? "",
+  issueDate: toCalendarDate(reading.issue_date) ?? "",
 
   total: reading.total_paid,
   isCanceled: null,
@@ -50,20 +99,68 @@ const toNormalizedInvoice = (
   })),
 });
 
+export const importAiReceipt = async (
+  {
+    image,
+    accessKey,
+    panelistId,
+    file,
+  }: {
+    image: string;
+    accessKey: string;
+    panelistId: number;
+    file: AiFile;
+  },
+  deps: ImportDeps,
+) => {
+  const redeemed = await deps.InvoicesRepository.getInvoice(accessKey);
+
+  if (redeemed) {
+    const items = await deps.PanelistsRepository.listInvoiceItems({
+      panelistId: redeemed.panelistId,
+      accessKey,
+    });
+
+    if (items.every(({ category }) => category)) return "skipped";
+
+    await deps.classify({ panelistId: redeemed.panelistId, accessKey });
+
+    return "classified";
+  }
+
+  const invoice = toNormalizedInvoice(accessKey, file.reading);
+
+  await ensureCompany({
+    cnpj: invoice.issuerCnpj,
+    companies: deps.CompaniesRepository,
+    brasilApi: deps.BrasilApiProvider,
+  });
+
+  await deps.InvoicesRepository.redeem({
+    panelistId,
+    accessKey,
+    aiReading: { image, confidence: file.confidence?.score ?? null, invoice },
+    items: toRedeemedItems(invoice),
+  });
+
+  await deps.classify({ panelistId, accessKey });
+
+  return "imported";
+};
+
 // Receipts with a valid printed key that SEFAZ (Infosimples) could not answer: redeemed from
 // the AI transcription, marked with `aiReading`, then classified like any other invoice.
-// Safe to rerun: a key already redeemed is skipped.
 export const importAiReceipts = async (triageDir: string) => {
-  const deps = inject.provide(
-    "InvoicesRepository",
-    "PanelistsRepository",
-    "ProductsRepository",
-    "CompaniesRepository",
-    "BrasilApiProvider",
-    "AIEmbeddingProvider",
-    "VectorStoreProvider",
-    "AIProductClassifierProvider",
-  );
+  const deps = provideDeps();
+
+  const classify = (invoice: { panelistId: number; accessKey: string }) =>
+    classifyInvoice(invoice, {
+      panelists: deps.PanelistsRepository,
+      products: deps.ProductsRepository,
+      embedding: deps.AIEmbeddingProvider,
+      vectorStore: deps.VectorStoreProvider,
+      classifier: deps.AIProductClassifierProvider,
+    });
 
   const rows: TriageRow[] = JSON.parse(
     await readFile(join(triageDir, "triage.json"), "utf8"),
@@ -74,49 +171,46 @@ export const importAiReceipts = async (triageDir: string) => {
       group === "nf_no_qr" && printedKey && infosimples !== "done",
   );
 
-  const result = { imported: [] as string[], skipped: [] as string[] };
+  const result = {
+    imported: [] as string[],
+    classified: [] as string[],
+    skipped: [] as string[],
+    conflicts: [] as { image: string; printedKey: string; error: string }[],
+  };
 
   for (const [index, { image, printedKey }] of candidates.entries()) {
-    const accessKey = printedKey!;
-
-    if (await deps.InvoicesRepository.getInvoice(accessKey)) {
-      result.skipped.push(accessKey);
-      continue;
-    }
-
-    const { reading, confidence }: AiFile = JSON.parse(
+    const file: AiFile = JSON.parse(
       await readFile(join(triageDir, "ai", `${image}.json`), "utf8"),
     );
 
-    const invoice = toNormalizedInvoice(accessKey, reading);
-    const panelistId = MOCK_PANELISTS[index % MOCK_PANELISTS.length];
+    const key = resolveAccessKey(printedKey!, file.reading);
 
-    await ensureCompany({
-      cnpj: invoice.issuerCnpj,
-      companies: deps.CompaniesRepository,
-      brasilApi: deps.BrasilApiProvider,
-    });
+    if (key.error) {
+      result.conflicts.push({
+        image,
+        printedKey: printedKey!,
+        error: key.error,
+      });
+      continue;
+    }
 
-    await deps.InvoicesRepository.redeem({
-      panelistId,
-      accessKey,
-      aiReading: { image, confidence: confidence?.score ?? null, invoice },
-      items: toRedeemedItems(invoice),
-    });
-
-    await classifyInvoice(
-      { panelistId, accessKey },
+    const status = await importAiReceipt(
       {
-        panelists: deps.PanelistsRepository,
-        products: deps.ProductsRepository,
-        embedding: deps.AIEmbeddingProvider,
-        vectorStore: deps.VectorStoreProvider,
-        classifier: deps.AIProductClassifierProvider,
+        image,
+        accessKey: key.accessKey,
+        panelistId: MOCK_PANELISTS[index % MOCK_PANELISTS.length],
+        file,
       },
+      { ...deps, classify },
     );
 
-    result.imported.push(accessKey);
+    result[status].push(key.accessKey);
   }
 
-  return { imported: result.imported.length, skipped: result.skipped };
+  return {
+    imported: result.imported.length,
+    classified: result.classified,
+    skipped: result.skipped,
+    conflicts: result.conflicts,
+  };
 };

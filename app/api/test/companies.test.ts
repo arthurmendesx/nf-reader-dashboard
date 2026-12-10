@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -60,6 +60,19 @@ describe("ensureCompany", () => {
     expect(await ensureCompany({ cnpj: CNPJ, companies, brasilApi })).toBe("saved");
     expect((await companies.getCompany(CNPJ))?.city).toBe("CURITIBA");
     expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again when the cache already holds an answer without a city", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "brasilapi-")), "cache.json");
+    writeFileSync(file, JSON.stringify({ [CNPJ]: registry(null) }));
+
+    const fetchFn = sequenceFetch(registry("CURITIBA"));
+    const brasilApi = new BrasilApiProvider({ fetchFn, intervalMs: 0, file });
+    const companies = fakeCompanies();
+
+    expect(await ensureCompany({ cnpj: CNPJ, companies, brasilApi })).toBe("saved");
+    expect((await companies.getCompany(CNPJ))?.city).toBe("CURITIBA");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it("keeps an incomplete company as known when BrasilAPI is down", async () => {

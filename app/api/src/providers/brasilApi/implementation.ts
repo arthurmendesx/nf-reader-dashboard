@@ -15,6 +15,9 @@ import type {
 
 const cacheSchema = z.record(z.string(), brasilApiSchema.loose());
 
+const isFinal = ({ status, municipio }: BrasilApi) =>
+  (status === 200 && !!municipio) || status === 404;
+
 export class BrasilApiProvider implements IBrasilApiProvider {
   private cache: Record<string, BrasilApi> | null = null;
 
@@ -119,12 +122,13 @@ export class BrasilApiProvider implements IBrasilApiProvider {
     const run = this.queue.then(async () => {
       const entries = await this.loadCache();
 
-      if (entries[cnpj]) return { info: entries[cnpj], fromCache: true };
+      const cached = entries[cnpj];
+
+      if (cached && isFinal(cached)) return { info: cached, fromCache: true };
 
       const info = await this.fetchRemote(cnpj);
 
-      // Transient failures and a registry without a city stay out, so they are asked again.
-      if ((info.status === 200 && info.municipio) || info.status === 404) {
+      if (isFinal(info)) {
         entries[cnpj] = info;
         await this.saveCache(entries);
       }

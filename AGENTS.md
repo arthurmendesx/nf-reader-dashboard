@@ -188,6 +188,24 @@ Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so
 
 ## Task log
 
+### 2026-12-10 · Claude · Codex review of 1a59999 (AI import)
+
+- **Key identity:** `resolveAccessKey` in `importAiReceipts.ts` validates the triage key (models 55/59/65). If the transcription holds a different key that is also valid, the receipt is reported in `conflicts` and nothing is written. If the transcribed key is illegible, the triage key is kept.
+- **Resume:** `importAiReceipt` no longer skips a key that is already redeemed while its items lack a category. It reruns `classifyInvoice` (no second `redeem`) and returns `classified`. Products already in the catalog are not classified again.
+- **Dates:** `toCalendarDate` in `receiptConfidence.ts` rejects dates such as `2026-02-30`. `dateValid` fails for them, and the importer stores them as unknown (`""`), so the build's `DATE` column does not break.
+- **BrasilAPI cache:** a cached `200` without `municipio` is asked again (`isFinal`), so it no longer depends on entries saved before the earlier fix.
+- **Verified:**
+  - `test/importAiReceipts.test.ts` (5): key mismatch, an illegible transcribed key, a crash right after `redeem`, an impossible date. Plus one confidence case and one stale-cache case.
+  - The 27 real candidates in `q1-2026-12-09` produce no conflict and no bad date, so the 26 stored receipts are unchanged.
+  - `tsc` is clean and the suite passes.
+- **Not committed** yet: the changes sit in the working tree on top of `1a59999`.
+- **Deferred (Arthur, 2026-12-10):** counting the AI-read receipts in an Explorer result. `source` is in the view but not selected.
+- **Open:** the "pago" label still shows when the build falls back to the ambiguous normalized total.
+- **Next:**
+  - the Categories and Brands in a category screens (4.6 items 2–3), on the current 231-receipt snapshot;
+  - then personas (4.4);
+  - after that, also open: NF-e (model 55) and the 39 keyless AI receipts.
+
 ### 2026-12-10 · Claude · Q1 triage (9 Dec batch) and AI receipt reader
 
 - **Input:** 202 images in `~/offer/nf/nf/q1-2026-12-09`; outputs in `app/api/data/triage/q1-2026-12-09/` (gitignored). The report is `triagem.md` and the consolidated data is `triage.json`.

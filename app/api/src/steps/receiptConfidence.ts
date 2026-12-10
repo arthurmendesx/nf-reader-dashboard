@@ -21,6 +21,22 @@ const WEIGHTS = {
   model: 0.15,
 };
 
+export const toCalendarDate = (text: string | null) => {
+  const [year, month, day] =
+    text
+      ?.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+      ?.slice(1)
+      .map(Number) ?? [];
+
+  if (!year) return null;
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? text
+    : null;
+};
+
 export const scoreReceiptReading = (
   reading: ReceiptOutput,
   today = new Date(),
@@ -38,7 +54,8 @@ export const scoreReceiptReading = (
       quantity != null && unit_price != null && total_price != null,
   );
 
-  const issued = issue_date ? new Date(`${issue_date}T12:00:00`) : null;
+  const issueDate = toCalendarDate(issue_date);
+  const issued = issueDate && new Date(`${issueDate}T12:00:00`);
 
   const fields = items.flatMap(({ description, quantity, total_price }) => [
     description,
@@ -76,10 +93,7 @@ export const scoreReceiptReading = (
         ? "pass"
         : "fail",
 
-    dateValid:
-      issued && !Number.isNaN(issued.getTime()) && issued <= today
-        ? "pass"
-        : "fail",
+    dateValid: issued && issued <= today ? "pass" : "fail",
 
     fieldsComplete:
       fields.length &&
