@@ -194,8 +194,9 @@ Arthur approved the 62-category list. It now lives in `app/api/src/analytics/cat
 - **211 of 211 raw pairs** are covered by the list. The only pending pairs are the two "artigos diversos".
 - **Categories with ≤3 receipts drop from 96 to 9:** Destilados e licores, Papelaria e escritório, Perfumaria e cosméticos, Tabaco, Automotivo, Higiene pet, Saúde pet, Suplementos, and the line with no category.
 - **The mapper now picks from the list.** The id is an enum of the catalog, and `none` means pending. Label and segment come from the catalog, never from the model.
+- **The draft is always one whole run** (Codex review, round 2). `categoryMapDraft` clears the previous draft first. Every raw pair gets exactly one entry: approved if it is on the catalog, otherwise pending. A pair removed from the catalog therefore goes back to review instead of keeping its old category (`test/categoryDraft.test.ts`). Publish what was compared: rerunning the draft between compare and publish replaces it.
 - **Published on 2026-12-11** with `categoryMapPublish`, after a table backup (`data/backups/nf-tests-local-table-2026-12-11T17-33-43-077Z.json`). The command refuses to run if the draft leaves any live pair uncovered. All 211 pairs were replaced, and the snapshot was rebuilt.
-- **`receiptBasket` rows carry `subcategory`**, the raw label ("Cabelos › xampus"). Showing it on the basket line is up to the front.
+- **`receiptBasket` rows carry `subcategory`**, the raw label ("Cabelos › xampus"). The basket line shows "Categoria › subcategoria" when the two differ.
 
 ## What changes in code
 

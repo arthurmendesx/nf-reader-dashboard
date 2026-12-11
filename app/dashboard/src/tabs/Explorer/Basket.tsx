@@ -39,7 +39,12 @@ export const Basket = ({ accessKey, lineNo }: { accessKey: string; lineNo: numbe
                 <tr key={line.lineNo} className={line.lineNo === lineNo ? "selected" : ""}>
                   <td>{line.description}</td>
                   <td className="muted">{line.brand ?? "—"}</td>
-                  <td className="muted">{line.category}</td>
+                  <td className="muted">
+                    {line.category}
+                    {line.subcategory &&
+                      line.subcategory.toLowerCase() !== line.category?.toLowerCase() &&
+                      ` › ${line.subcategory}`}
+                  </td>
                   <td className="num">{money(line.lineTotal)}</td>
                 </tr>
               ))}

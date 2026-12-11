@@ -4,65 +4,81 @@ import { paths } from "../config.js";
 import type { CategoryMapping } from "../entities/Categories/index.js";
 import { inject } from "../injectors/index.js";
 
-import { buildAnalytics } from "./build.js";
-import { NO_CATEGORY } from "../providers/aiCategoryMapper/index.js";
+import {
+  type CatalogCategory,
+  NO_CATEGORY,
+} from "../providers/aiCategoryMapper/index.js";
 
+import { buildAnalytics } from "./build.js";
 import { CATEGORY_CATALOG, UNMAPPABLE_RAW } from "./categoryCatalog.js";
 import { QUERY_CONTRACT, type QueryResponse } from "./contract.js";
 import { listRawCategories } from "./categoryMap.js";
 import { runQuery } from "./queries/index.js";
 
-type CatalogEntry = (typeof CATEGORY_CATALOG)[number];
+// Every raw pair gets exactly one draft mapping. A pair on the catalog is approved (Arthur
+// approved the list with its raw labels); any other pair goes back to review as pending, so a
+// mapping from an earlier list can never survive into the next publish.
+export const toDraftMappings = (
+  rawCategories: Pick<CategoryMapping, "rawSegment" | "rawCategory">[],
+  catalog: readonly CatalogCategory[] = CATEGORY_CATALOG,
+): CategoryMapping[] => {
+  const catalogByRaw = new Map<string, CatalogCategory>(
+    catalog.flatMap((category) =>
+      category.raw.map((raw) => [raw, category] as const),
+    ),
+  );
 
-const catalogByRaw = new Map<string, CatalogEntry>(
-  CATEGORY_CATALOG.flatMap((category) =>
-    category.raw.map((raw) => [raw, category] as const),
-  ),
-);
-
-// The next map: every raw pair of the snapshot against the approved catalog. Listed pairs are
-// approved (Arthur approved the list with its raw labels); the classifier's "artigos diversos"
-// stays pending; any other pair is returned for the mapper, never guessed here.
-export const draftCategoryMap = async () => {
-  const { CategoriesRepository } = inject.provide("CategoriesRepository");
-  const rawCategories = await listRawCategories();
-  const unlisted: string[] = [];
-  let drafted = 0;
-
-  for (const { rawSegment, rawCategory } of rawCategories) {
+  return rawCategories.map(({ rawSegment, rawCategory }) => {
     const key = `${rawSegment}|${rawCategory}`;
     const category = catalogByRaw.get(key);
 
-    if (!category && !UNMAPPABLE_RAW.includes(key)) {
-      unlisted.push(key);
-      continue;
-    }
+    if (category)
+      return {
+        rawSegment,
+        rawCategory,
+        categoryId: category.id,
+        label: category.label,
+        segment: category.segment,
+        status: "approved",
+        reason: "catalog",
+      };
 
-    const mapping: CategoryMapping = category
-      ? {
-          rawSegment,
-          rawCategory,
-          categoryId: category.id,
-          label: category.label,
-          segment: category.segment,
-          status: "approved",
-          reason: "catalog",
-        }
-      : {
-          rawSegment,
-          rawCategory,
-          categoryId: NO_CATEGORY,
-          label: rawCategory,
-          segment: rawSegment,
-          status: "pending",
-          reason: "the classifier did not know: reclassify the product",
-        };
+    return {
+      rawSegment,
+      rawCategory,
+      categoryId: NO_CATEGORY,
+      label: rawCategory,
+      segment: rawSegment,
+      status: "pending",
+      reason: UNMAPPABLE_RAW.includes(key)
+        ? "the classifier did not know: reclassify the product"
+        : "not in the catalog: map it with categoryMapSet or extend the catalog",
+    };
+  });
+};
 
-    await CategoriesRepository.saveDraft(mapping);
-    drafted += 1;
-  }
+// The draft is always one whole run: the previous draft is cleared first, so compare and
+// publish read exactly what this run produced.
+export const draftCategoryMap = async () => {
+  const { CategoriesRepository } = inject.provide("CategoriesRepository");
+  const [rawCategories, previous] = await Promise.all([
+    listRawCategories(),
+    CategoriesRepository.listDrafts(),
+  ]);
+  const mappings = toDraftMappings(rawCategories);
 
-  return { rawPairs: rawCategories.length, drafted, unlisted };
+  for (const { rawSegment, rawCategory } of previous)
+    await CategoriesRepository.deleteDraft({ rawSegment, rawCategory });
+
+  for (const mapping of mappings) await CategoriesRepository.saveDraft(mapping);
+
+  return {
+    rawPairs: rawCategories.length,
+    approved: mappings.filter(({ status }) => status === "approved").length,
+    pending: mappings
+      .filter(({ status }) => status === "pending")
+      .map(({ rawSegment, rawCategory }) => `${rawSegment}|${rawCategory}`),
+  };
 };
 
 type CategoriesAnswer = QueryResponse<"categories">;
@@ -118,8 +134,8 @@ export const compareCategoryMap = async () => {
   };
 };
 
-// The draft replaces the live map pair by pair. It must cover every live pair, or a raw label
-// would keep a mapping from the old list.
+// The draft of the last run replaces the live map pair by pair. It must cover every live pair,
+// or a raw label would keep a mapping from the old list.
 export const publishCategoryMap = async () => {
   const { CategoriesRepository } = inject.provide("CategoriesRepository");
   const [live, drafts] = await Promise.all([

@@ -1,6 +1,7 @@
 import { schema } from "../../_database/index.js";
 import {
   type CategoryMapping,
+  type CategoryMappingKey,
   eCategoryMapping,
   eCategoryMappingDraft,
 } from "../schema/index.js";
@@ -23,8 +24,11 @@ export class CategoriesRepository {
     return this.drafts.listAll();
   }
 
-  // A plain put, so drafting again overwrites the previous draft for the same raw pair.
   async saveDraft(mapping: CategoryMapping) {
     await this.drafts.create(mapping);
+  }
+
+  async deleteDraft(key: CategoryMappingKey) {
+    await this.drafts.delete(key);
   }
 }
