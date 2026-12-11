@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+import {
+  AGE_BANDS,
+  GENDERS,
+  REGIONS,
+  SEL_GROUPS,
+} from "../entities/Panelists/demographics.js";
+
 // The analytics contract: what the dashboard may ask (`params`) and what each query answers
 // (`response`). Single source for both sides: the API validates params and tests every SQL
 // result against its response schema; the dashboard imports only the types.
@@ -11,13 +18,8 @@ import { z } from "zod";
 
 // ---------- shared vocabulary ----------
 
-export const SEL_GROUPS = ["A", "B", "C", "DE"] as const; // ABEP: B = B1+B2, C = C1+C2
-
-export const AGE_BANDS = ["18-24", "25-34", "35-44", "45-54", "55+"] as const;
-
-export const REGIONS = ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"] as const;
-
-export const GENDERS = ["F", "M"] as const;
+// Demographics come from the profile entity (dependency-free, so the dashboard can follow it).
+export { AGE_BANDS, GENDERS, REGIONS, SEL_GROUPS };
 
 export const SOURCES = ["infosimples", "ai"] as const;
 
@@ -26,8 +28,8 @@ const uf = z.string().regex(/^[A-Z]{2}$/);
 const count = z.number().int().min(0);
 const money = z.number();
 
-// `cat:<categoryId>`, `raw:<segment>|<category>` (pending or unmapped label), `seg:<segment>`,
-// or `none` (unclassified lines). Stable across builds while the category map is unchanged.
+// `cat:<categoryId>`, `raw:<segment>|<category>` (pending or unmapped label), `none`
+// (unclassified lines), or `seg:<segment>` for a whole segment. Stable across builds while the category map is unchanged.
 export const groupKey = z.string().regex(/^(cat:.+|raw:.+\|.+|seg:.+|none)$/);
 
 // ---------- selection: who and what is eligible (R) ----------
@@ -82,6 +84,27 @@ export const base = z.object({
   profiles: z.object({ buyers: count, withProfile: count, mock: count }),
 });
 
+// One receipt with its owner's profile, as evidence and the basket show it.
+const receipt = z.object({
+  accessKey: z.string().regex(/^\d{44}$/),
+  issuedOn: isoDate.nullable(),
+  storeUf: uf.nullable(),
+  storeCity: z.string().nullable(),
+  issuerName: z.string().nullable(),
+  source: z.enum(SOURCES),
+  aiConfidence: z.number().nullable(),
+  receiptPaid: money.nullable(),
+  panelistId: z.number().int(),
+  profile: z
+    .object({
+      selGroup: z.enum(SEL_GROUPS).nullable(),
+      ageBand: z.enum(AGE_BANDS).nullable(),
+      residenceUf: uf.nullable(),
+      mock: z.boolean(),
+    })
+    .nullable(),
+});
+
 const envelope = <Row extends z.ZodType>(row: Row) =>
   z.object({ snapshot, base, rows: z.array(row) });
 
@@ -93,7 +116,16 @@ export const QUERY_CONTRACT = {
     params: z.object({}),
     response: envelope(
       z.object({
-        kind: z.enum(["month", "storeUf", "residenceUf", "selGroup", "ageBand", "region", "gender", "brand"]),
+        kind: z.enum([
+          "month",
+          "storeUf",
+          "residenceUf",
+          "selGroup",
+          "ageBand",
+          "region",
+          "gender",
+          "brand",
+        ]),
         value: z.string(),
         label: z.string(),
         receipts: count,
@@ -145,7 +177,9 @@ export const QUERY_CONTRACT = {
     params: selection
       .omit({ storeUf: true, residenceUf: true })
       .extend({ ...focus.shape, geography })
-      .refine(({ groupKey, brand }) => groupKey || brand, { message: "focusRequired" }),
+      .refine(({ groupKey, brand }) => groupKey || brand, {
+        message: "focusRequired",
+      }),
     response: envelope(
       z.object({
         uf,
@@ -172,24 +206,7 @@ export const QUERY_CONTRACT = {
       base,
       matching: counts,
       rows: z.array(
-        z.object({
-          accessKey: z.string().regex(/^\d{44}$/),
-          issuedOn: isoDate.nullable(),
-          storeUf: uf.nullable(),
-          storeCity: z.string().nullable(),
-          issuerName: z.string().nullable(),
-          source: z.enum(SOURCES),
-          aiConfidence: z.number().nullable(),
-          receiptPaid: money.nullable(),
-          panelistId: z.number().int(),
-          profile: z
-            .object({
-              selGroup: z.enum(SEL_GROUPS).nullable(),
-              ageBand: z.enum(AGE_BANDS).nullable(),
-              residenceUf: uf.nullable(),
-              mock: z.boolean(),
-            })
-            .nullable(),
+        receipt.extend({
           matchedLines: z.array(z.number().int()),
           matchedSpend: money,
         }),
@@ -197,25 +214,31 @@ export const QUERY_CONTRACT = {
     }),
   },
 
-  // One whole receipt, with the lines that matched the focus flagged.
+  // One whole receipt, with the lines that matched the focus flagged. `receipt` is null for
+  // an unknown key.
   receiptBasket: {
     params: focus.extend({ accessKey: z.string().regex(/^\d{44}$/) }),
-    response: envelope(
-      z.object({
-        lineNo: z.number().int(),
-        description: z.string().nullable(),
-        brand: z.string().nullable(),
-        groupKey,
-        category: z.string().nullable(),
-        segment: z.string().nullable(),
-        ean: z.string().nullable(),
-        quantity: z.number().nullable(),
-        unit: z.string().nullable(),
-        unitPrice: money.nullable(),
-        lineTotal: money.nullable(),
-        isMatch: z.boolean(),
-      }),
-    ),
+    response: z.object({
+      snapshot,
+      base,
+      receipt: receipt.nullable(),
+      rows: z.array(
+        z.object({
+          lineNo: z.number().int(),
+          description: z.string().nullable(),
+          brand: z.string().nullable(),
+          groupKey,
+          category: z.string().nullable(),
+          segment: z.string().nullable(),
+          ean: z.string().nullable(),
+          quantity: z.number().nullable(),
+          unit: z.string().nullable(),
+          unitPrice: money.nullable(),
+          lineTotal: money.nullable(),
+          isMatch: z.boolean(),
+        }),
+      ),
+    }),
   },
 
   // The audience for a survey: who meets the purchase rule, over the eligible buyers.
@@ -231,9 +254,13 @@ export const QUERY_CONTRACT = {
 
 export type QueryId = keyof typeof QUERY_CONTRACT;
 
-export type QueryParams<Id extends QueryId> = z.input<(typeof QUERY_CONTRACT)[Id]["params"]>;
+export type QueryParams<Id extends QueryId> = z.input<
+  (typeof QUERY_CONTRACT)[Id]["params"]
+>;
 
-export type QueryResponse<Id extends QueryId> = z.output<(typeof QUERY_CONTRACT)[Id]["response"]>;
+export type QueryResponse<Id extends QueryId> = z.output<
+  (typeof QUERY_CONTRACT)[Id]["response"]
+>;
 
 export type Selection = z.input<typeof selection>;
 

@@ -1,9 +1,17 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { randomUUID } from "node:crypto";
+
 import { DuckDBInstance } from "@duckdb/node-api";
 
 import { paths } from "../config.js";
+import {
+  type Region,
+  UFS_BY_REGION,
+  toAgeBand,
+  toSelGroup,
+} from "../entities/Panelists/index.js";
 import { toProductCode } from "../entities/Products/index.js";
 import { inject } from "../injectors/index.js";
 import { normalizeInvoice } from "../steps/normalize.js";
@@ -12,7 +20,9 @@ import { STATE_ABBREVIATION_MAP } from "../steps/routing.js";
 type Obj = Record<string, unknown>;
 
 const asObject = (value: unknown): Obj =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Obj) : {};
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Obj)
+    : {};
 
 // "1302603 - Manaus" or "SAO PAULO" -> "MANAUS", the same shape BrasilAPI answers.
 const toCityName = (name: unknown) =>
@@ -30,7 +40,8 @@ const toCityName = (name: unknown) =>
 // responses carry the issuer's city.
 const toRawCity = (data: Obj) =>
   toCityName(
-    asObject(data.emitente).municipio ?? asObject(asObject(data.nfe).emitente).municipio,
+    asObject(data.emitente).municipio ??
+      asObject(asObject(data.nfe).emitente).municipio,
   );
 
 const toNumber = (value: unknown) => (typeof value === "number" ? value : null);
@@ -108,9 +119,29 @@ const TABLES = {
     segment: "VARCHAR",
     status: "VARCHAR",
   },
+  panelist: {
+    panelist_id: "INTEGER",
+    source: "VARCHAR",
+    sel: "VARCHAR",
+    sel_group: "VARCHAR",
+    birth_year: "INTEGER",
+    age_band: "VARCHAR",
+    gender: "VARCHAR",
+    residence_uf: "VARCHAR",
+    residence_city: "VARCHAR",
+    residence_region: "VARCHAR",
+  },
+  uf: { uf: "VARCHAR", region: "VARCHAR" },
+  snapshot: { build_id: "VARCHAR", built_at: "TIMESTAMP" },
 } as const;
 
 type TableName = keyof typeof TABLES;
+
+const REGION_BY_UF = new Map(
+  Object.entries(UFS_BY_REGION).flatMap(([region, ufs]) =>
+    ufs.map((uf) => [uf, region as Region]),
+  ),
+);
 
 // A valid GTIN has 8, 12, 13 or 14 digits; "SEM GTIN" and internal codes are dropped.
 const toEan = (value: string | null) =>
@@ -131,35 +162,86 @@ const VIEWS = `
     CASE WHEN m.status <> 'pending' THEN m.category_id END AS mapped_category_id,
     CASE WHEN m.status <> 'pending' THEN m.label ELSE p.category END AS mapped_category,
     CASE WHEN m.status <> 'pending' THEN m.segment ELSE p.segment END AS mapped_segment,
-    CASE WHEN p.category IS NOT NULL THEN coalesce(m.status, 'unmapped') END AS mapping_status
+    CASE WHEN p.category IS NOT NULL THEN coalesce(m.status, 'unmapped') END AS mapping_status,
+    -- The drill key of the contract: stable across builds while the map is unchanged.
+    CASE
+      WHEN m.status <> 'pending' THEN 'cat:' || m.category_id
+      WHEN p.category IS NOT NULL THEN 'raw:' || coalesce(p.segment, '') || '|' || p.category
+      ELSE 'none'
+    END AS group_key
   FROM receipt_line l
   JOIN receipt r USING (access_key)
   LEFT JOIN product p
     ON p.cnpj_root = substr(l.access_key, 7, 8) AND p.product_code = l.product_code
   LEFT JOIN category_mapping m
     ON m.raw_segment = p.segment AND m.raw_category = p.category;
+
+  -- R: the receipts a selection keeps, each with its owner's profile (NULL without one).
+  -- An audience filter only keeps owners whose profile matches it.
+  CREATE MACRO selected_receipts(
+    p_from, p_to, p_store_uf, p_exclude_ai,
+    p_sel_group, p_age_band, p_region, p_residence_uf, p_gender
+  ) AS TABLE
+  SELECT
+    r.*,
+    pa.source AS profile_source, pa.sel_group, pa.age_band, pa.gender,
+    pa.residence_uf, pa.residence_region
+  FROM receipt r
+  LEFT JOIN panelist pa USING (panelist_id)
+  WHERE (p_from IS NULL OR r.issued_on >= CAST(p_from AS DATE))
+    AND (p_to IS NULL OR r.issued_on <= CAST(p_to AS DATE))
+    AND (p_store_uf IS NULL OR r.store_uf = p_store_uf)
+    AND (NOT coalesce(p_exclude_ai, false) OR r.source <> 'ai')
+    AND (p_sel_group IS NULL OR pa.sel_group = p_sel_group)
+    AND (p_age_band IS NULL OR pa.age_band = p_age_band)
+    AND (p_region IS NULL OR pa.residence_region = p_region)
+    AND (p_residence_uf IS NULL OR pa.residence_uf = p_residence_uf)
+    AND (p_gender IS NULL OR pa.gender = p_gender);
+
+  -- The focal product. \`seg:<segment>\` covers every line of that segment; \`none\` the
+  -- unclassified lines.
+  CREATE MACRO in_focus(line_group_key, line_segment, line_brand_norm, p_group_key, p_brand) AS
+    (
+      p_group_key IS NULL
+      OR line_group_key = p_group_key
+      OR (p_group_key LIKE 'seg:%' AND line_segment = substr(p_group_key, 5))
+    )
+    AND (p_brand IS NULL OR line_brand_norm = upper(strip_accents(p_brand)));
 `;
 
 // Rebuilds the analytics snapshot from DynamoDB (what was redeemed and classified) and
 // data/raw (the line-level invoice). Writes a temp file and renames it, so a reader never
 // sees a half-built database.
 export const buildAnalytics = async () => {
-  const { InvoicesRepository, ProductsRepository, CompaniesRepository, CategoriesRepository } =
-    inject.provide(
-      "InvoicesRepository",
-      "ProductsRepository",
-      "CompaniesRepository",
-      "CategoriesRepository",
-    );
+  const {
+    InvoicesRepository,
+    ProductsRepository,
+    CompaniesRepository,
+    CategoriesRepository,
+    PanelProfileProvider,
+  } = inject.provide(
+    "InvoicesRepository",
+    "ProductsRepository",
+    "CompaniesRepository",
+    "CategoriesRepository",
+    "PanelProfileProvider",
+  );
 
-  const [invoices, products, companies, mappings] = await Promise.all([
-    InvoicesRepository.listInvoices(),
-    ProductsRepository.listProducts(),
-    CompaniesRepository.listCompanies(),
-    CategoriesRepository.listMappings(),
-  ]);
+  const [invoices, products, companies, mappings, profiles] = await Promise.all(
+    [
+      InvoicesRepository.listInvoices(),
+      ProductsRepository.listProducts(),
+      CompaniesRepository.listCompanies(),
+      CategoriesRepository.listMappings(),
+      PanelProfileProvider.listProfiles(),
+    ],
+  );
 
-  const companyByCnpj = new Map(companies.map((company) => [company.cnpj, company]));
+  const builtAt = new Date();
+
+  const companyByCnpj = new Map(
+    companies.map((company) => [company.cnpj, company]),
+  );
 
   const rows: Record<TableName, Obj[]> = {
     receipt: [],
@@ -173,6 +255,23 @@ export const buildAnalytics = async () => {
       segment: mapping.segment,
       status: mapping.status,
     })),
+    panelist: profiles.map((profile) => ({
+      panelist_id: profile.panelistId,
+      source: profile.source,
+      sel: profile.sel,
+      sel_group: profile.sel && toSelGroup(profile.sel),
+      birth_year: profile.birthYear,
+      age_band:
+        profile.birthYear &&
+        toAgeBand(profile.birthYear, builtAt.getFullYear()),
+      gender: profile.gender,
+      residence_uf: profile.residenceUf,
+      residence_city: profile.residenceCity,
+      residence_region:
+        profile.residenceUf && (REGION_BY_UF.get(profile.residenceUf) ?? null),
+    })),
+    uf: [...REGION_BY_UF].map(([uf, region]) => ({ uf, region })),
+    snapshot: [{ build_id: randomUUID(), built_at: builtAt.toISOString() }],
   };
   const missingRaw: string[] = [];
 
@@ -200,7 +299,8 @@ export const buildAnalytics = async () => {
       issuer_name: invoice.issuerName || company?.name || null,
       store_uf: STATE_ABBREVIATION_MAP[accessKey.slice(0, 2)] ?? null,
       store_city: cityRegistry ?? cityReceipt,
-      city_source: (cityRegistry && "registry") || (cityReceipt && "receipt") || null,
+      city_source:
+        (cityRegistry && "registry") || (cityReceipt && "receipt") || null,
       city_registry: cityRegistry,
       city_receipt: cityReceipt,
       store_cnae: company?.cnaeDescription ?? null,
@@ -288,5 +388,6 @@ export const buildAnalytics = async () => {
     lines: rows.receipt_line.length,
     products: rows.product.length,
     categoryMappings: rows.category_mapping.length,
+    profiles: rows.panelist.length,
   };
 };
