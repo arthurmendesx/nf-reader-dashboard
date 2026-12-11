@@ -159,15 +159,15 @@ const VIEWS = `
     p.brand, p.category, p.segment, p.confidence, p.needs_review,
     upper(strip_accents(coalesce(l.description, ''))) AS description_norm,
     upper(strip_accents(coalesce(p.brand, ''))) AS brand_norm,
-    -- The dashboard groups by the mapped category. A pending or unmapped raw label keeps
+    -- The dashboard groups by the approved category. A proposed, pending or unmapped raw label keeps
     -- its own segment and name, with no id, so it stays visible and countable.
-    CASE WHEN m.status <> 'pending' THEN m.category_id END AS mapped_category_id,
-    CASE WHEN m.status <> 'pending' THEN m.label ELSE p.category END AS mapped_category,
-    CASE WHEN m.status <> 'pending' THEN m.segment ELSE p.segment END AS mapped_segment,
+    CASE WHEN m.status = 'approved' THEN m.category_id END AS mapped_category_id,
+    CASE WHEN m.status = 'approved' THEN m.label ELSE p.category END AS mapped_category,
+    CASE WHEN m.status = 'approved' THEN m.segment ELSE p.segment END AS mapped_segment,
     CASE WHEN p.category IS NOT NULL THEN coalesce(m.status, 'unmapped') END AS mapping_status,
     -- The drill key of the contract: stable across builds while the map is unchanged.
     CASE
-      WHEN m.status <> 'pending' THEN 'cat:' || m.category_id
+      WHEN m.status = 'approved' THEN 'cat:' || m.category_id
       WHEN p.category IS NOT NULL THEN 'raw:' || coalesce(p.segment, '') || '|' || p.category
       ELSE 'none'
     END AS group_key

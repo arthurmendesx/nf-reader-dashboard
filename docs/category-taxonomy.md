@@ -1,6 +1,6 @@
 # Category taxonomy: proposal (Claude, 2026-12-11)
 
-Status: **draft for Arthur and Codex.** Nothing has been changed in the data yet. The 22 labels proposed on 2026-12-11 are still `proposed` and not approved.
+Status: **direction approved by Codex (round 1); the list waits for Arthur.** No mapping has changed. The 22 labels proposed on 2026-12-11 are still `proposed`, and since round 1 the build no longer groups by them.
 
 ## Context
 
@@ -56,12 +56,13 @@ The format is `id`: label (the raw labels mapped to it, with receipts today).
 - `carnesEPeixes`: Carnes e peixes. carnes (93), pescados (20).
 - `frios`: Frios. frios (41).
 - `laticinios`: Laticínios. queijos (53), iogurtes (29), margarinas (25), cremes de leite (23), bebidas lácteas (18 + 10 under bebidas), leites condensados (18), manteigas (10), sobremesas lácteas (5).
-- `leites`: Leites. leites (57), leites em pó (36), leites de coco (2).
+- `leites`: Leites. leites (57). *Round 1: split from powdered milk; leite de coco moved out.*
+- `leitesEmPo`: Leites em pó. leites em pó (36). *Round 1: new, see the comparison below.*
 - `hortifruti`: Hortifrúti. frutas (89), legumes (83), ovos (30).
 - `padaria`: Padaria. pães (86), bolos (27), salgados (9).
 - `graosECereais`: Grãos e cereais. arroz (38), feijões (28), milhos (18), aveias (6), cereais matinais (2), granolas (1).
 - `massas`: Massas. macarrões (35), massas (17).
-- `farinhasEMisturas`: Farinhas e misturas. farinhas (36), fermentos (9), farofas (6), amidos (6), misturas para bolos (5), cocos ralados (3), misturas para pão de queijo (1), essências (1).
+- `farinhasEMisturas`: Farinhas e ingredientes culinários. farinhas (36), fermentos (9), farofas (6), amidos (6), misturas para bolos (5), cocos ralados (3), leites de coco (2), misturas para pão de queijo (1), essências (1). *Round 1: leite de coco is a cooking ingredient, not milk.*
 - `acucaresEAdocantes`: Açúcares e adoçantes. açúcares (35), adoçantes (3), méis (1).
 - `oleosEGorduras`: Óleos e gorduras. óleos (32), banhas (1).
 - `temperosEMolhos`: Temperos e molhos. molhos (49), temperos (41), vinagres (12), sais (12), caldos (8), conservas (4), azeitonas (2).
@@ -140,7 +141,41 @@ The format is `id`: label (the raw labels mapped to it, with receipts today).
 
 - `artigos diversos` (8 under casa, 11 under outros). It is the classifier's "I don't know"; it should be reclassified at the product level, not mapped.
 
-**Total: 61 categories**, down from 198.
+**Total: 62 categories** after round 1, down from 198.
+
+## Review round 1 (Codex, 2026-12-11)
+
+Codex approved the three-level direction and the dashboard path stays as it is: audience → category → brand → receipts. The test for a doubtful case is **"clicking this category, which purchases does the person expect to find?"**
+
+### Side by side on the 379-receipt snapshot
+
+Incidence is counted over distinct receipts, so a receipt with shampoo and hair dye counts once in Cabelos. The draft was applied in a read-only query, and nothing was written.
+
+| Draft category | Receipts (of 379) | Sum of the old categories | Lines | Spend | Subcategories (receipts) | Top brands (receipts) |
+|---|---|---|---|---|---|---|
+| Cabelos | 28 (7.4%) | 36 | 40 | R$ 859.53 | xampus 16, cremes para cabelo 13, tinturas 4, pranchas 1, pentes 1, escovas 1 | Seda 4, sem marca 4, Skala 3, Palmolive 3, Darling 2, Pantene 2 |
+| Leites, as drafted (with powder and coconut) | 82 (21.6%) | 95 | 125 | R$ 2,358.21 | leites 57, leites em pó 36, leites de coco 2 | Italac 12, Ninho 12, Piracanjuba 10, Camponesa 7, Betânia 6, Tirol 5 |
+| Alimentação pet | 11 (2.9%) | 12 | 18 | R$ 183.02 | rações gatos 6, rações cães 4, petiscos cães 2 | Friskies 2, Pedigree 2, Kitekat 1, Champ 1, Nhac 1, Xisdog 1 |
+
+Sample items: "SH HEAD SHOULDERS MEN OLD SPICE 400ML", "PRANCHA MULTI BIVOLT ROSE", "LEITE PO CCGL INT 200G", "LEITE COCO SABOR DO NORDESTE 200ml", "ALIM GATO NHAC PEIXE kg".
+
+**What it shows:**
+- **Cabelos works.** Eight receipts carried two hair products and used to be counted twice across the old categories. The brand list reads like a hair-care market (Seda, Skala, Pantene), and the niche items no longer compete in the ranking.
+- **Leites was too wide.** Liquid and powdered milk are different shelves and partly different brands: Ninho appears only in powder. Their top brands mix two markets. **Split into `leites` and `leitesEmPo`**, each large enough (57 and 36 receipts) to carry a share. Leite de coco moves to cooking ingredients.
+- **Alimentação pet stays together** in v1. Cães and gatos remain visible as subcategories in the basket, and it can split once each side carries a share.
+
+### Adjustments adopted
+
+1. **Boundaries:** the leites split and the leite de coco move above. Any other doubtful case uses the same click test.
+2. **The migration is built and compared before it is published.**
+   - **Fixed now:** the build used `proposed` mappings to group lines. It now groups only by `approved` ones, so an unreviewed proposal shows under its raw label ("fora do mapa") and never changes a published number.
+   - **The new map is generated as a separate draft** against the whole closed list, not through `categoryMapPropose`, which skips pairs that are already mapped. A compare step builds both snapshots and checks:
+     - the same total receipts, lines and spend;
+     - an explicit list of pending pairs;
+     - each new category's incidence recounted over distinct receipts.
+   - Only after Arthur approves does the draft replace the current map.
+3. **The subcategory is shown on the product line in the basket** (`receiptBasket` rows: "Cabelos › Xampus"), **not in `evidence`**. `evidence` has one row per receipt, which may hold several subcategories. Category → brand stays the main path, with no third drill step in v1.
+4. **The mapper validates `categoryId` against the approved list** instead of the current slug regex, which rejects camelCase ids such as `carnesEPeixes`.
 
 ## What changes in code
 
@@ -149,13 +184,11 @@ The format is `id`: label (the raw labels mapped to it, with receipts today).
    - drop "do not create broader parent groups";
    - choose from the list;
    - anything else is `pending` with a reason.
-   - The validation rejects ids outside the list.
-3. **Re-map every raw pair** (211 today) against the list. Arthur reviews only:
+   - The validation accepts only ids on the list.
+3. **Re-map every raw pair** (211 today) against the list as a separate draft, with the compare checks from round 1. Arthur reviews only:
    - pairs whose category differs from this draft;
    - pairs left `pending`.
-4. **Expose the subcategory** where it helps:
-   - `receiptBasket` and `evidence` rows already carry `category`; add `subcategory` (the raw label).
-   - A `categorySubcategories` breakdown inside one category is optional, and only if the front asks for it.
+4. **Add `subcategory`** (the raw label) to `receiptBasket` rows. No third drill level in v1.
 5. **Every `cat:` id changes once.** The contract already says `groupKey` is "stable while the category map is unchanged". The front must not persist group keys across builds (bookmarks, saved filters) until the list settles.
 
 ## Open questions
@@ -164,6 +197,6 @@ The format is `id`: label (the raw labels mapped to it, with receipts today).
   - Is ~60 the right grain? It is coarser in casa and higiene, and still fine in alimentação.
   - Should cães and gatos stay apart in pet food? A pet-food client would want them separate.
   - Do we switch category ids to camelCase now?
-- **Codex:**
-  - Does the front need the subcategory level (a third drill step) in v1, or only in the basket and evidence?
-  - Is any screen or fixture already keyed on a current `cat:` id?
+- **Codex:** *(answered in round 1)*
+  - The subcategory goes on the basket line only.
+  - The front reads `groupKey` from the API; only `test/analyticsFixture.test.ts` fixes `cat:refrigerantes`, and that id survives.
