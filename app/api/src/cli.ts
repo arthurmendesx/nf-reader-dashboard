@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { paths } from "./config.js";
 import { buildAnalytics } from "./analytics/build.js";
+import { mockPanel } from "./panel/mockPanel.js";
 import {
   approveCategoryMap,
   proposeCategoryMap,
@@ -43,7 +44,8 @@ const USAGE = `Usage:
   pnpm pipeline analyticsBuild  # DynamoDB + data/raw -> data/analytics/analytics.duckdb
   pnpm pipeline categoryMapPropose  # LLM maps raw labels not mapped yet -> CATEGORY_MAPPING (proposed)
   pnpm pipeline categoryMapSet --segment <raw> --category <raw> --to <categoryId>  # review correction
-  pnpm pipeline categoryMapApprove  # after review: proposed -> approved`;
+  pnpm pipeline categoryMapApprove  # after review: proposed -> approved
+  pnpm pipeline mockPanel [--dryRun]  # mock profiles for the receipt volume; legacy owners -> mock panelists`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -196,11 +198,17 @@ const main = async () => {
     console.log(await importAiReceipts(values.dir));
   } else if (command === "analyticsBuild")
     console.log(JSON.stringify(await buildAnalytics(), null, 2));
-  else if (command === "categoryMapPropose") console.log(await proposeCategoryMap());
-  else if (command === "categoryMapApprove") console.log(await approveCategoryMap());
+  else if (command === "categoryMapPropose")
+    console.log(await proposeCategoryMap());
+  else if (command === "categoryMapApprove")
+    console.log(await approveCategoryMap());
+  else if (command === "mockPanel")
+    console.log(await mockPanel({ dryRun: values.dryRun }));
   else if (command === "categoryMapSet") {
     if (!values.segment || !values.category || !values.to)
-      throw new Error("categoryMapSet needs --segment, --category and --to <categoryId>");
+      throw new Error(
+        "categoryMapSet needs --segment, --category and --to <categoryId>",
+      );
 
     console.log(
       await setCategoryMapping({
@@ -209,12 +217,10 @@ const main = async () => {
         categoryId: values.to,
       }),
     );
-  }
-  else if (command === "serve") {
+  } else if (command === "serve") {
     startServer();
     await startPoller();
-  }
-  else console.log(USAGE);
+  } else console.log(USAGE);
 };
 
 main().catch((error) => {
