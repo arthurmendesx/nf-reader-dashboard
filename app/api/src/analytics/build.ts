@@ -238,7 +238,7 @@ export const buildAnalytics = async () => {
   // A partial snapshot would publish wrong totals; the last complete one stays in place.
   if (missingRaw.length)
     throw new Error(
-      `analytics-build aborted: ${missingRaw.length} receipt(s) without raw data: ${missingRaw.join(", ")}`,
+      `analyticsBuild aborted: ${missingRaw.length} receipt(s) without raw data: ${missingRaw.join(", ")}`,
     );
 
   await mkdir(paths.analytics, { recursive: true });

@@ -6,7 +6,7 @@ import { useDb } from "../../useDb";
 // The whole receipt around a found item: what else went into the same basket.
 export const Basket = ({ accessKey, lineNo }: { accessKey: string; lineNo: number }) => {
   const { data, error } = useDb(
-    () => query<BasketLine>("receipt-basket", { accessKey }),
+    () => query<BasketLine>("receiptBasket", { accessKey }),
     [accessKey],
   );
 

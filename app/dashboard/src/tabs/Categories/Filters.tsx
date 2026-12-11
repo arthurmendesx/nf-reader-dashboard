@@ -7,7 +7,7 @@ import type { CategoryFilters } from "./config";
 
 // Store and date filters only: they define R, the base of every share on the screen.
 export const Filters = ({ onChange }: { onChange: (filters: CategoryFilters) => void }) => {
-  const { data } = useDb(() => query<FilterOption>("explorer-options"), []);
+  const { data } = useDb(() => query<FilterOption>("explorerOptions"), []);
 
   const ufs = (data?.rows ?? []).filter(({ kind }) => kind === "uf");
 

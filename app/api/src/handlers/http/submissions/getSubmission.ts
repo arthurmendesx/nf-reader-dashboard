@@ -11,7 +11,7 @@ export const getSubmission: HttpRoute = {
 
     const submission = await SubmissionsRepository.getSubmission(params.id);
 
-    if (!submission) return { status: 404, body: { error: "not_found" } };
+    if (!submission) return { status: 404, body: { error: "notFound" } };
 
     return { status: 200, body: submission };
   },

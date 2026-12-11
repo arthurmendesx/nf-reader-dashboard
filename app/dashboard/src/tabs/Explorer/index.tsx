@@ -19,7 +19,7 @@ export const ExplorerTab = () => {
   const [selectedLine, setSelectedLine] = useState<SearchLine | null>(null);
 
   const { data, error, isLoading } = useDb(
-    () => query<SearchLine>("explorer-search", search),
+    () => query<SearchLine>("explorerSearch", search),
     [JSON.stringify(search)],
   );
 

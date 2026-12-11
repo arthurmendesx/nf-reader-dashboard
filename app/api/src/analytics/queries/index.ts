@@ -14,10 +14,10 @@ const optionalDate = z.iso.date().optional();
 const QUERIES = {
   sample: { file: "sample.sql", params: z.object({}) },
 
-  "explorer-options": { file: "explorer-options.sql", params: z.object({}) },
+  explorerOptions: { file: "explorerOptions.sql", params: z.object({}) },
 
-  "explorer-search": {
-    file: "explorer-search.sql",
+  explorerSearch: {
+    file: "explorerSearch.sql",
     params: z.object({
       q: z.string().trim().max(100).default(""),
       segment: optionalText,
@@ -34,8 +34,8 @@ const QUERIES = {
     params: z.object({ uf: optionalText, from: optionalDate, to: optionalDate }),
   },
 
-  "receipt-basket": {
-    file: "receipt-basket.sql",
+  receiptBasket: {
+    file: "receiptBasket.sql",
     params: z.object({ accessKey: z.string().regex(/^\d{44}$/) }),
   },
 };

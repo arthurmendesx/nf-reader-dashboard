@@ -7,7 +7,7 @@ import { FILTERS, type Search } from "./config";
 
 // Uncontrolled form: the search runs on submit, and a filter change submits right away.
 export const SearchForm = ({ onSearch }: { onSearch: (search: Search) => void }) => {
-  const { data } = useDb(() => query<FilterOption>("explorer-options"), []);
+  const { data } = useDb(() => query<FilterOption>("explorerOptions"), []);
 
   const options = data?.rows ?? [];
 
