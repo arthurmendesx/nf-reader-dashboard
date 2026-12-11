@@ -10,6 +10,7 @@ export const paths = {
   data: resolve(root, "data"),
   raw: resolve(root, "data/raw"),
   cache: resolve(root, "data/cache"),
+  backups: resolve(root, "data/backups"),
   out: resolve(root, "out"),
 
   invoices: resolve(root, "data/invoices.json"),
