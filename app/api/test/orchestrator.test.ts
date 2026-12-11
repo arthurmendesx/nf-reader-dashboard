@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -52,7 +52,17 @@ const infosimplesResponse = (code: number, billable = true) => ({
     code,
     code_message: `m${code}`,
     header: { billable, price: "0.26" },
-    data: [{ consumidor: { cpf: "1" } }],
+    data: [{ consumidor: { cpf: "1" }, produtos: [{ descricao: "ITEM" }] }],
+  },
+  attempts: 1,
+});
+
+const emptyResponse = () => ({
+  response: {
+    code: 200,
+    code_message: "m200",
+    header: { billable: true, price: "0.26" },
+    data: [{ produtos: [] }],
   },
   attempts: 1,
 });
@@ -255,6 +265,17 @@ describe("orchestrator", () => {
     await run();
     expect(invoiceAt(0).hasCpf).toBe(true);
     expect(readdirSync(join(dir, "raw"))).toHaveLength(1);
+  });
+
+  it("an empty 200 is not saved for replay and the invoice stays ready for a retry", async () => {
+    seed(deps.invoices, [accessKey("41", 1)]);
+    deps.infosimples.query.mockResolvedValueOnce(emptyResponse());
+
+    await run();
+
+    expect(deps.infosimples.query).toHaveBeenCalledTimes(1);
+    expect(invoiceAt(0).status).toBe("ready");
+    expect(existsSync(join(dir, "raw"))).toBe(false);
   });
 
   it("--images uses only the listed invoices, in the given order, and reports the ones already processed", async () => {

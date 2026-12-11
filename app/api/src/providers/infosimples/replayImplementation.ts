@@ -8,6 +8,7 @@ import {
   type InfosimplesQueryResult,
   responseSchema,
 } from "./definition.js";
+import { isEmptyAnswer } from "../../steps/normalize.js";
 
 // Code outside the Infosimples range: the key was never queried, so there is nothing to replay.
 export const NOT_REPLAYED_CODE = -2;
@@ -28,10 +29,7 @@ export class InfosimplesReplayProvider implements IInfosimplesProvider {
 
   private readDirs;
 
-  constructor({
-    saveDir = paths.raw,
-    readDirs = [paths.raw],
-  } = {}) {
+  constructor({ saveDir = paths.raw, readDirs = [paths.raw] } = {}) {
     this.saveDir = saveDir;
     this.readDirs = readDirs;
   }
@@ -44,7 +42,9 @@ export class InfosimplesReplayProvider implements IInfosimplesProvider {
     for (const dir of this.readDirs) {
       const saved = await readSaved(dir, accessKey);
 
-      if (saved) return { response: saved, attempts: 0 };
+      // A saved empty 200 is kept for the record, but a retry must query SEFAZ again.
+      if (saved && !isEmptyAnswer(saved))
+        return { response: saved, attempts: 0 };
     }
 
     return {

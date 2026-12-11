@@ -45,6 +45,9 @@ const fakeDeps = () => {
     deps: {
       InvoicesRepository: {
         getInvoice: vi.fn(async (accessKey: string) => invoices.get(accessKey)),
+        deleteInvoice: vi.fn(async (accessKey: string) => {
+          invoices.delete(accessKey);
+        }),
         redeem: vi.fn(
           async ({ accessKey, panelistId, aiReading, items: redeemed }) => {
             invoices.set(accessKey, { panelistId, aiReading });
@@ -141,5 +144,34 @@ describe("importAiReceipt", () => {
       "issueDate",
       "",
     );
+  });
+
+  it("does not import a reading with no items", async () => {
+    const { deps, invoices } = fakeDeps();
+
+    expect(
+      await importAiReceipt(
+        entry({ reading: reading({ items: [] }), confidence: { score: 0.45 } }),
+        deps as never,
+      ),
+    ).toBe("noItems");
+    expect(invoices.size).toBe(0);
+  });
+
+  it("refills an invoice redeemed with no items, keeping its owner", async () => {
+    const { deps, invoices } = fakeDeps();
+    invoices.set(KEY_A, {
+      panelistId: 900_000_007,
+      aiReading: { invoice: {} },
+    });
+
+    expect(await importAiReceipt(entry(), deps as never)).toBe("refilled");
+
+    expect(deps.InvoicesRepository.deleteInvoice).toHaveBeenCalledWith(KEY_A);
+    expect(invoices.get(KEY_A)?.panelistId).toBe(900_000_007);
+    expect(deps.classify).toHaveBeenCalledWith({
+      panelistId: 900_000_007,
+      accessKey: KEY_A,
+    });
   });
 });

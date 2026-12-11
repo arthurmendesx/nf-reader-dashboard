@@ -180,7 +180,8 @@ const VIEWS = `
 
   -- R: the receipts a selection keeps, each with its owner's profile (NULL without one).
   -- An audience filter only keeps owners whose profile matches it.
-  CREATE MACRO selected_receipts(
+  -- Every receipt that passes the filters, with its owner's profile.
+  CREATE MACRO filtered_receipts(
     p_from, p_to, p_store_uf, p_exclude_ai,
     p_sel_group, p_age_band, p_region, p_residence_uf, p_gender
   ) AS TABLE
@@ -199,6 +200,19 @@ const VIEWS = `
     AND (p_region IS NULL OR pa.residence_region = p_region)
     AND (p_residence_uf IS NULL OR pa.residence_uf = p_residence_uf)
     AND (p_gender IS NULL OR pa.gender = p_gender);
+
+  -- R: the filtered receipts whose items are known. A receipt with no lines (an empty source
+  -- answer, a photo that hides the items) cannot hold any category, so it stays out of every
+  -- denominator; the base reports how many were left out.
+  CREATE MACRO selected_receipts(
+    p_from, p_to, p_store_uf, p_exclude_ai,
+    p_sel_group, p_age_band, p_region, p_residence_uf, p_gender
+  ) AS TABLE
+  SELECT * FROM filtered_receipts(
+    p_from, p_to, p_store_uf, p_exclude_ai,
+    p_sel_group, p_age_band, p_region, p_residence_uf, p_gender
+  ) f
+  WHERE EXISTS (SELECT 1 FROM receipt_line l WHERE l.access_key = f.access_key);
 
   -- The focal product. \`seg:<segment>\` covers every line of that segment; \`none\` the
   -- unclassified lines.

@@ -460,6 +460,26 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-11 · Claude · Receipts without items (Arthur)
+
+- **Found:** 5 of 379 receipts had no items.
+  - **2 were empty Infosimples answers:** `200`, billed, with no products and no total (BA `2925…0930`; MT `5126…3058`, queried less than 24 h after issue). They were saved in `data/raw` as paid answers, so the replay would have served the empty answer forever.
+  - **3 were AI reads of photos that hide the items:** a DANFE header, page 1 of 6, and a screenshot of the Fazenda portal. `importAiReceipts` imported them anyway.
+- **Base rule:** `selected_receipts` keeps only receipts with at least one line, and `filtered_receipts` holds every receipt that passes the filters. `base.noItemsExcluded` reports the difference, so R and every denominator count only receipts whose items are known.
+- **Intake:** `isEmptyAnswer` (in `steps/normalize.ts`) is one rule shared by three places:
+  - `FetchInvoice` fails an empty `200` as `infosimples_empty` and does not save it;
+  - the batch does not write its raw file and leaves it `ready`;
+  - the replay ignores an empty answer saved earlier.
+  - The raw file stays on disk because the build requires it for a redeemed receipt.
+- **`importAiReceipt`:**
+  - a reading with 0 items is not imported (`noItems`);
+  - an invoice redeemed with 0 items is refilled from a reading that has items, keeping the same owner (`refilled`).
+- **Recovered:** the MT receipt from its photo (11 items, R$ 82,61 after a R$ 26,95 discount, score 0.94). The first item's description came back empty, so it was filled by hand from the photo ("CX BOMBOM 220G GAROTO"), and the reading's `notes` record it. A table backup was taken first.
+- **Now:** 375 receipts in R and 4 left out (BA plus the 3 NF-e).
+- **Still open:**
+  - **The BA receipt:** its INVOICE exists empty, so a resubmission would fail with `already_redeemed`. With the new token, delete that INVOICE (after a backup), then resubmit.
+  - **Codex's `searchLines` fixture test** (on `feat/dashboard-explorar-ui`) expects a receipt without items to stay in the base. That test changes when this branch is merged.
+
 ### 2026-12-11 · Claude · 11 Dec batch (in progress), table backup, category map
 
 - **Batch input:** 381 images in the zip; 377 are new, with no overlap with earlier batches (MD5). They are in `~/offer/nf/nf/q1-2026-12-11`, and the outputs in `app/api/data/triage/q1-2026-12-11/` (`triage.json`, `submissions.jsonl`).

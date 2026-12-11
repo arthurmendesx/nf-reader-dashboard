@@ -11,6 +11,13 @@ undated AS (
     NULL, NULL, $storeUf, $excludeAi, $selGroup, $ageBand, $region, $residenceUf, $gender
   )
   WHERE issued_on IS NULL AND ($from IS NOT NULL OR $to IS NOT NULL)
+),
+no_items AS (
+  SELECT count(*) AS n
+  FROM filtered_receipts(
+    $from, $to, $storeUf, $excludeAi, $selGroup, $ageBand, $region, $residenceUf, $gender
+  ) f
+  WHERE NOT EXISTS (SELECT 1 FROM receipt_line l WHERE l.access_key = f.access_key)
 )
 SELECT {
   'receipts': (SELECT count(*) FROM r)::INTEGER,
@@ -21,6 +28,7 @@ SELECT {
   'firstIssuedOn': (SELECT min(issued_on) FROM r),
   'lastIssuedOn': (SELECT max(issued_on) FROM r),
   'undatedExcluded': (SELECT n FROM undated)::INTEGER,
+  'noItemsExcluded': (SELECT n FROM no_items)::INTEGER,
 
   'bySource': {
     'infosimples': {

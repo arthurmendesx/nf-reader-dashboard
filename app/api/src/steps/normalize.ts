@@ -1,4 +1,5 @@
 import type { Item, NormalizedInvoice } from "../types.js";
+import type { InfosimplesResponse } from "../providers/infosimples/index.js";
 
 type Obj = Record<string, unknown>;
 
@@ -56,6 +57,20 @@ export const normalizeInvoice = (data: Obj): NormalizedInvoice => {
   if ("nfe" in data && "totais" in data) return normalizeFull(data);
 
   return normalizeStandard(data);
+};
+
+// A 200 with no products: SEFAZ answered before the receipt was published in full, or with an
+// empty document. It is billed, but it is not an invoice: never saved for replay (a later
+// retry must query again) and never redeemed.
+export const isEmptyAnswer = ({
+  code,
+  data,
+}: Pick<InfosimplesResponse, "code" | "data">) => {
+  const first = data?.[0];
+
+  return (
+    code === 200 && (!first || !normalizeInvoice(first as Obj).items.length)
+  );
 };
 
 const normalizeStandard = (data: Obj): NormalizedInvoice => {
