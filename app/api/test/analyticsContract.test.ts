@@ -9,6 +9,7 @@ import {
   type QueryParams,
 } from "../src/analytics/contract.js";
 import { runQuery } from "../src/analytics/queries/index.js";
+import { SEL_GROUPS } from "../src/entities/Panelists/demographics.js";
 
 // Runs every contract query on the current snapshot and validates the answer against its
 // response schema, so a SQL change that drifts from the contract breaks here, not in the front.
@@ -91,5 +92,17 @@ describe.skipIf(!existsSync(paths.analyticsDb))("analytics contract", () => {
     expect(nothing.rows).toEqual([]);
     expect(nothing.base.receipts).toBe(0);
     expect(audience.base.profiles.withProfile).toBe(audience.base.buyers);
+  });
+
+  it("profiles every buyer, and the SEL audiences split the whole panel", async () => {
+    const whole = await ask("categories", {});
+    const audiences = await Promise.all(
+      SEL_GROUPS.map((selGroup) => ask("categories", { selGroup })),
+    );
+
+    expect(whole.base.profiles.withProfile).toBe(whole.base.buyers);
+    expect(audiences.reduce((sum, { base }) => sum + base.receipts, 0)).toBe(
+      whole.base.receipts,
+    );
   });
 });

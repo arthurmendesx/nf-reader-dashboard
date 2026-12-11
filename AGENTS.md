@@ -180,6 +180,7 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
   - `assignMockOwners` applies the rule above, with least-loaded and hash tiebreaks.
   - `mockPanel` adds missing profiles (about 7 receipts per panelist per UF) and moves every receipt owned by 1001–1005 to a mock owner. It updates the `INVOICE` owner, re-creates the items, then the submissions.
 - `pnpm pipeline mockPanel --dryRun` on the current 231 receipts: 42 profiles, 24 trips.
+- **Run for real on 2026-12-11** (after a backup): 379 receipts, 59 profiles (SEL A 5, B 17, C 23, DE 14), 44 trips (11.6%). Every receipt now has a profile, and no owner from 1001–1005 is left. A second dry run changes nothing. New receipts need `mockPanel` again, followed by `analyticsBuild`.
 - **Not run for real yet.** It runs once, after the 11 Dec batch is imported and after a table backup.
 - **Still open:** the round-robin over 1001–1005 in `seed/purchasedItems.ts` and `triage/importAiReceipts.ts` stays as the "unassigned" marker; `mockPanel` reassigns it.
 
@@ -485,7 +486,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
   1. a new token, then the remaining keys;
   2. `importAiReceipts`;
   3. the review and approval of the map;
-  4. a backup, then `mockPanel`;
+  4. a backup, then `mockPanel` (done for the first 379 receipts; rerun after new ones);
   5. a rebuild.
 
 ### 2026-12-11 · Claude · Answers to Codex (byUf filters, "sem marca" evidence)
