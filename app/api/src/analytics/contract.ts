@@ -111,6 +111,31 @@ const envelope = <Row extends z.ZodType>(row: Row) =>
 // ---------- queries ----------
 
 export const QUERY_CONTRACT = {
+  searchLines: {
+    params: selection.extend({
+      ...focus.shape,
+      segment: z.string().min(1).optional(),
+      q: z.string().trim().max(100).optional(),
+    }),
+    response: envelope(z.object({
+      accessKey: receipt.shape.accessKey,
+      lineNo: count,
+      bucket: z.enum(["all", "ean", "identified", "description"]),
+      issuedOn: isoDate.nullable(),
+      storeUf: uf.nullable(),
+      storeCity: z.string().nullable(),
+      issuerCnpj: z.string(),
+      issuerName: z.string().nullable(),
+      description: z.string().nullable(),
+      brand: z.string().nullable(),
+      category: z.string().nullable(),
+      quantity: z.number().nullable(),
+      unit: z.string().nullable(),
+      unitPrice: money.nullable(),
+      lineTotal: money.nullable(),
+    })),
+  },
+
   // Filter and period options, so nothing is hardcoded in the front.
   filterOptions: {
     params: z.object({}),

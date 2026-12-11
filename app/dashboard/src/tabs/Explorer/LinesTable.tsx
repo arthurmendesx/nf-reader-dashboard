@@ -1,4 +1,4 @@
-import type { Line, SearchLine } from "../../analytics";
+import type { SearchLine } from "../../analytics";
 
 import { BUCKETS, COLUMNS } from "./config";
 
@@ -9,7 +9,7 @@ export const LinesTable = ({
   onSelect,
 }: {
   lines: SearchLine[];
-  selected: Pick<Line, "access_key" | "line_no"> | null;
+  selected: Pick<SearchLine, "accessKey" | "lineNo"> | null;
   onSelect: (line: SearchLine) => void;
 }) => (
   <table className="lines">
@@ -26,11 +26,11 @@ export const LinesTable = ({
     <tbody>
       {lines.map((line) => {
         const isSelected =
-          selected?.access_key === line.access_key && selected.line_no === line.line_no;
+          selected?.accessKey === line.accessKey && selected.lineNo === line.lineNo;
 
         return (
           <tr
-            key={`${line.access_key}-${line.line_no}`}
+            key={`${line.accessKey}-${line.lineNo}`}
             className={isSelected ? "selected" : ""}
             onClick={() => onSelect(line)}
           >

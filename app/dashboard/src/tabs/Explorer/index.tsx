@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type Bucket, type SearchLine, query } from "../../analytics";
+import { type Bucket, type SearchLine, ask } from "../../analytics";
 import { ErrorBox } from "../../components";
 import { SampleHeader } from "../../SampleHeader";
 import { useDb } from "../../useDb";
@@ -19,7 +19,7 @@ export const ExplorerTab = () => {
   const [selectedLine, setSelectedLine] = useState<SearchLine | null>(null);
 
   const { data, error, isLoading } = useDb(
-    () => query<SearchLine>("explorerSearch", search),
+    () => ask("searchLines", search),
     [JSON.stringify(search)],
   );
 
@@ -40,6 +40,7 @@ export const ExplorerTab = () => {
 
       {data && !isLoading && (
         <>
+          <p className="muted">Notas no recorte: {data.base.receipts} · Com itens correspondentes: {new Set(lines.map(line => line.accessKey)).size}</p>
           <BucketCards lines={lines} selected={bucket} onSelect={setBucket} />
           <p className="muted">Clique numa linha para ver a nota inteira.</p>
           {visibleLines.length > 0 && <Breakdowns lines={visibleLines} />}
@@ -50,7 +51,7 @@ export const ExplorerTab = () => {
             </section>
 
             {selectedLine && (
-              <Basket accessKey={selectedLine.access_key} lineNo={selectedLine.line_no} />
+              <Basket accessKey={selectedLine.accessKey} lineNo={selectedLine.lineNo} />
             )}
           </div>
         </>

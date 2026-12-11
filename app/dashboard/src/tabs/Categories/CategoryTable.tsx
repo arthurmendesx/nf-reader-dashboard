@@ -96,7 +96,7 @@ const Brands = ({ filters, row }: { filters: CategoryFilters; row: CategoryRow }
     <ErrorBox error={error} />
     {!data && !error && <p>Carregando marcas…</p>}
     {data && <>
-      <p>{data.category.receipts} notas da categoria em {data.base.receipts} notas do recorte.</p>
+      <p>{data.category.receipts} {data.category.receipts === 1 ? "nota" : "notas"} da categoria em {data.base.receipts} {data.base.receipts === 1 ? "nota" : "notas"} do recorte.</p>
       <table><thead><tr><th>Marca</th><th>Notas</th><th>% das notas da categoria</th><th>% das notas do recorte</th></tr></thead>
         <tbody>{data.rows.map(item => <tr key={JSON.stringify(item.brand)}>
           <td>{item.brand ?? "Sem marca identificada"}</td><td>{item.receipts}</td>

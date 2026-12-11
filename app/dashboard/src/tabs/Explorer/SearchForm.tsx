@@ -1,15 +1,26 @@
 import type { FormEvent } from "react";
 
-import { type FilterOption, query } from "../../analytics";
+import { ask } from "../../analytics";
+import { ErrorBox } from "../../components";
 import { useDb } from "../../useDb";
 
 import { FILTERS, type Search } from "./config";
 
 // Uncontrolled form: the search runs on submit, and a filter change submits right away.
 export const SearchForm = ({ onSearch }: { onSearch: (search: Search) => void }) => {
-  const { data } = useDb(() => query<FilterOption>("explorerOptions"), []);
-
-  const options = data?.rows ?? [];
+  const { data, error } = useDb(async () => {
+    const [filters, categories] = await Promise.all([ask("filterOptions", {}), ask("categories", {})]);
+    return [
+      ...filters.rows.filter(row => row.kind === "brand" || row.kind === "storeUf"),
+      ...categories.rows.filter(row => row.level === "category" || row.segment !== null).map(row => ({
+        kind: row.level === "category" ? "groupKey" : "segment",
+        value: row.level === "category" ? row.groupKey : row.segment!,
+        label: (row.level === "category" ? row.category : row.segment) ?? "Sem classificação",
+        receipts: row.receipts,
+      })),
+    ];
+  }, []);
+  const options = data ?? [];
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -23,6 +34,7 @@ export const SearchForm = ({ onSearch }: { onSearch: (search: Search) => void })
 
   return (
     <form className="toolbar explorer-form" onSubmit={submit}>
+      <ErrorBox error={error} />
       <input
         name="q"
         className="search"
@@ -37,9 +49,9 @@ export const SearchForm = ({ onSearch }: { onSearch: (search: Search) => void })
             <option value="">todas</option>
             {options
               .filter((option) => option.kind === kind)
-              .map(({ value, lines }) => (
+              .map(({ value, label, receipts }) => (
                 <option key={value} value={value}>
-                  {value} ({lines})
+                  {label} ({receipts})
                 </option>
               ))}
           </select>

@@ -106,7 +106,7 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 
 ### 4.4 Panelists, receipt ownership and demographic exploration (Arthur, 2026-12-10)
 
-**Demo scope.** This is an internal presentation of a client-oriented product. Combine the collected receipts with a larger simulated panel now. Start with one audience: for example, select SEL A and Northeast residence together, then rank categories or open brands and stores for that group. Adding a comparison is optional. A visible demo label and the actual numerator and denominator are sufficient context.
+**Demo scope.** This is an internal presentation of a client-oriented product. Combine the collected receipts with a larger simulated panel now. Start with one audience: for example, select SEL B and Northeast residence together, then rank categories or open brands and stores for that group. Adding a comparison is optional. A visible demo label and the actual numerator and denominator are sufficient context.
 
 **Grow the panel.** Target at least 30 stable demo identities across the intended quotas, with room to grow as Arthur collects more receipts. The five legacy IDs describe the current seed. The wireframe's 120 identities illustrate the interaction. Determine profile counts and receipt frequencies from the demo needs and available receipts. Preserve prior assignments when a new batch arrives. Assign demo receipts independently of their products, brands and spend.
 
@@ -213,7 +213,7 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
 - `evidence` lists the receipts behind any number above, with the same selection and focus, `matchedLines`, the source and AI confidence, the owner's profile, and pagination. Internal use only.
 - `receiptBasket` returns one whole receipt with `isMatch` per line, plus a `receipt` header (store, date, source, total paid, owner, profile; `null` for an unknown key). The header was added during implementation because the basket needs it.
 - `brief` gives `matching` (receipts and buyers) over the base, plus the rule, the period and the counts.
-- `sample`, `explorerOptions` and `explorerSearch` are legacy (`{ rows }` with snake_case rows) until the Explorer search migrates.
+- `sample`, `explorerOptions` and `explorerSearch` are legacy (`{ rows }` with snake_case rows) for compatibility. The dashboard Explorer uses searchLines, categories and filterOptions.
 
 **How it is implemented (2026-12-11, for Codex):**
 - **Route:** `POST /analytics/query { queryId, params }` answers `{ queryId, ms, ...response }`. Errors are `400 unknownQuery`, `400 invalidParameters`, `503 analyticsNotBuilt`.
@@ -459,6 +459,11 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 - *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
+
+### 2026-12-11 · Explorer and populated snapshot validation
+
+- Arthur verified the integrated UI against DuckDB. SEL B + Northeast has 4 buyers and 22 receipts. SEL A + Northeast is empty. Stores span 22 UFs. In the BA-store Cabelos selection, 12 of 15 receipts are from BA residents, and three are from residents of MG, RS and SC.
+- Explorer now reads the mapped category through the typed searchLines query and uses group keys from categories. Its receipt base includes receipts with no items. The count of receipts with matching lines is shown separately.
 
 ### 2026-12-11 · Codex · First dashboard flow on the analytics contract
 

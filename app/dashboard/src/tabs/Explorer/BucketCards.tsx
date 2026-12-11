@@ -35,11 +35,11 @@ export const BucketCards = ({
             <span className={`badge ${className}`}>{label}</span>
             <strong>{bucketLines.length} linhas</strong>
             <span>
-              em {countDistinct(bucketLines, ({ access_key }) => access_key)} notas ·{" "}
-              {countDistinct(bucketLines, ({ issuer_cnpj }) => issuer_cnpj)} lojas ·{" "}
-              {countDistinct(bucketLines, ({ store_uf }) => store_uf)} UFs
+              em {countDistinct(bucketLines, ({ accessKey }) => accessKey)} notas ·{" "}
+              {countDistinct(bucketLines, ({ issuerCnpj }) => issuerCnpj)} lojas ·{" "}
+              {countDistinct(bucketLines, ({ storeUf }) => storeUf)} UFs
             </span>
-            <span>{money(sum(bucketLines, ({ line_total }) => line_total ?? 0))} valor bruto das linhas</span>
+            <span>{money(sum(bucketLines, ({ lineTotal }) => lineTotal ?? 0))} valor bruto das linhas</span>
             <span className="muted">{hint}</span>
           </button>
         );

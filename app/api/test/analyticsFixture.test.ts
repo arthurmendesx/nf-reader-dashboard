@@ -83,6 +83,7 @@ beforeAll(async () => {
     receipt: [
       receipt(SP_STORE_KEY, BA_RESIDENT, "SP"),
       receipt(BA_STORE_KEY, SP_RESIDENT, "BA"),
+      receipt("31261112345678000190650010000000031000000031", 900_000_003, "MG"),
     ],
     receipt_line: [line(SP_STORE_KEY), line(BA_STORE_KEY)],
     product: [product(SP_STORE_KEY), product(BA_STORE_KEY)],
@@ -91,7 +92,7 @@ beforeAll(async () => {
         raw_segment: "bebidas",
         raw_category: "refrigerantes",
         category_id: "refrigerantes",
-        label: "refrigerantes",
+        label: "Refrigerantes",
         segment: "bebidas",
         status: "approved",
       },
@@ -143,7 +144,7 @@ describe("byUf across geographies", () => {
     });
 
     expect(receiptsByUf(answer.rows)).toEqual({ BA: 1, SP: 1 });
-    expect(answer.base.receipts).toBe(2);
+    expect(answer.base.receipts).toBe(3);
   });
 
   it("opens the receipts behind a clicked UF with the opposite UF as filter", async () => {
@@ -158,4 +159,16 @@ describe("byUf across geographies", () => {
       SP_STORE_KEY,
     ]);
   });
+});
+
+
+it("searches the mapped category and keeps receipts without items in the base", async () => {
+  const result = await ask("searchLines", { groupKey: "cat:refrigerantes", q: "cola" });
+
+  expect(result.base.receipts).toBe(3);
+  expect(result.rows).toHaveLength(2);
+  for (const row of result.rows) {
+    expect(row.category).toBe("Refrigerantes");
+    expect(row.bucket).toBe("identified");
+  }
 });

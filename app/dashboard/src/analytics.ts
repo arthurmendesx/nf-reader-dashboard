@@ -53,39 +53,13 @@ export type Sample = {
   pct_with_ean: number;
 };
 
-export type Line = {
-  access_key: string;
-  line_no: number;
-  issued_on: string | null;
-  store_uf: string | null;
-  store_city: string | null;
-  city_source: "registry" | "receipt" | null;
-  issuer_cnpj: string;
-  issuer_name: string | null;
-  panelist_id: number;
-  description: string | null;
-  brand: string | null;
-  category: string | null;
-  segment: string | null;
-  ean: string | null;
-  quantity: number | null;
-  unit: string | null;
-  unit_price: number | null;
-  line_total: number | null;
-};
-
-export type Bucket = "ean" | "identified" | "description" | "all";
-
-export type SearchLine = Line & { bucket: Bucket };
+export type SearchLine = QueryResponse<"searchLines">["rows"][number];
+export type Bucket = SearchLine["bucket"];
 
 export const percent = (part: number, whole: number) =>
   whole
     ? `${((100 * part) / whole).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
     : "—";
-
-export type FilterKind = "segment" | "category" | "brand" | "uf";
-
-export type FilterOption = { kind: FilterKind; value: string; lines: number };
 
 export const date = (iso: string | null) =>
   iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR") : "—";

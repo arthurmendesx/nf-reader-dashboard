@@ -8,7 +8,7 @@ const MAX_BARS = 10;
 const BREAKDOWNS: { title: string; group: (line: SearchLine) => string | null }[] = [
   { title: "Notas por marca", group: ({ brand }) => brand },
   { title: "Notas por categoria", group: ({ category }) => category },
-  { title: "Notas por UF da loja", group: ({ store_uf }) => store_uf },
+  { title: "Notas por UF da loja", group: ({ storeUf }) => storeUf },
 ];
 
 const toRows = (lines: SearchLine[], group: (line: SearchLine) => string | null) => {
@@ -18,7 +18,7 @@ const toRows = (lines: SearchLine[], group: (line: SearchLine) => string | null)
     const name = group(line) ?? "sem informação";
     const receipts = receiptsByGroup.get(name) ?? new Set();
 
-    receipts.add(line.access_key);
+    receipts.add(line.accessKey);
     receiptsByGroup.set(name, receipts);
   }
 
@@ -29,7 +29,7 @@ const toRows = (lines: SearchLine[], group: (line: SearchLine) => string | null)
 };
 
 export const Breakdowns = ({ lines }: { lines: SearchLine[] }) => {
-  const totalReceipts = countDistinct(lines, ({ access_key }) => access_key);
+  const totalReceipts = countDistinct(lines, ({ accessKey }) => accessKey);
 
   return (
     <div className="breakdowns">
