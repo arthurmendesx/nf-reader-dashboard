@@ -172,10 +172,10 @@ export const QUERY_CONTRACT = {
     }),
   },
 
-  // All 27 UFs, always. `eligible` = 0 means no base (hatched), not 0%.
+  // All 27 UFs, always. `eligible` = 0 means no base (hatched), not 0%. Only the mapped
+  // geography's own UF filter is ignored: residents of BA mapped by store keep residenceUf.
   byUf: {
     params: selection
-      .omit({ storeUf: true, residenceUf: true })
       .extend({ ...focus.shape, geography })
       .refine(({ groupKey, brand }) => groupKey || brand, {
         message: "focusRequired",

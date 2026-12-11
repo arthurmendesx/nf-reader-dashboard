@@ -1,10 +1,15 @@
 -- Every UF, by store or by residence. One row: { rows }. eligible = 0 means no base.
+-- The filter on the mapped geography is dropped (the map shows every UF); the other one stays.
 WITH r AS (
   SELECT
     *,
     CASE WHEN $geography = 'residence' THEN residence_uf ELSE store_uf END AS geo_uf
   FROM selected_receipts(
-    $from, $to, NULL, $excludeAi, $selGroup, $ageBand, $region, NULL, $gender
+    $from, $to,
+    CASE WHEN $geography = 'store' THEN NULL ELSE $storeUf END,
+    $excludeAi, $selGroup, $ageBand, $region,
+    CASE WHEN $geography = 'residence' THEN NULL ELSE $residenceUf END,
+    $gender
   )
 ),
 hits AS (

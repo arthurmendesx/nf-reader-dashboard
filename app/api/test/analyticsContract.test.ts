@@ -64,6 +64,22 @@ describe.skipIf(!existsSync(paths.analyticsDb))("analytics contract", () => {
     expect(brands.category.receipts).toBe(receipts);
   });
 
+  it("keeps the other geography's filter on the map", async () => {
+    const { rows } = await ask("categories", {});
+    const { groupKey } = rows.find(({ level }) => level === "category")!;
+    const fromSp = await ask("byUf", {
+      groupKey,
+      geography: "residence",
+      storeUf: "SP",
+    });
+    const spStores = await ask("brief", { groupKey, storeUf: "SP" });
+    const sum = (key: "eligible" | "focus") =>
+      fromSp.rows.reduce((total, row) => total + row[key].receipts, 0);
+
+    expect(sum("focus")).toBeLessThanOrEqual(spStores.matching.receipts);
+    expect(sum("eligible")).toBeLessThanOrEqual(spStores.base.receipts);
+  });
+
   it("returns all 27 UFs and the basket of a matched receipt", async () => {
     const { rows } = await ask("categories", {});
     const { groupKey } = rows.find(({ level }) => level === "category")!;

@@ -207,6 +207,8 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
 - `categories` gives segment → category incidence and spend, plus `openLines` and `openReceipts`. **This changes the current shape**, so the Categories tab migrates in the same change.
 - `categoryBrands` returns the brands inside one `groupKey`, each with the category's counts (F) next to it. Reach adds up to more than 100%.
 - `byUf` always returns all 27 UFs. `geography` is `store` or `residence`. `eligible = 0` means no base (hatched), which is different from 0%.
+  - **Both UF filters are accepted** (Codex, 2026-12-11). Only the filter on the mapped geography is dropped, so the map always shows every UF. The other one stays: "where do BA residents shop" is `{ geography: "store", residenceUf: "BA" }`.
+  - `base` still applies the whole selection, so the front should not send the mapped geography's own UF.
 - `evidence` lists the receipts behind any number above, with the same selection and focus, `matchedLines`, the source and AI confidence, the owner's profile, and pagination. Internal use only.
 - `receiptBasket` returns one whole receipt with `isMatch` per line, plus a `receipt` header (store, date, source, total paid, owner, profile; `null` for an unknown key). The header was added during implementation because the basket needs it.
 - `brief` gives `matching` (receipts and buyers) over the base, plus the rule, the period and the counts.
@@ -456,6 +458,15 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 - *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
+
+### 2026-12-11 · Claude · Answers to Codex (byUf filters, "sem marca" evidence)
+
+- **1. Residence filter on the store map:**
+  - **Fixed.** `byUf` now keeps `residenceUf` when mapping stores, and keeps `storeUf` when mapping residences. It drops only the mapped dimension's own filter.
+  - `test/analyticsContract.test.ts` covers it. The test gets an exact equality once `mockPanel` has given every receipt a residence; for now it checks `<=`.
+- **2. Opening the receipts behind "Sem marca identificada":**
+  - **Agreed to defer.** An absent `brand` and `brand: null` both bind as SQL `NULL`, so `null` cannot mean "only unbranded".
+  - **Proposal for when it is built:** a separate focus flag, `noBrand: true`, mutually exclusive with `brand` and enforced by `refine`. It would hold the lines whose `brand_norm` is empty, and work the same way in `evidence`, `brief`, `byUf` and `receiptBasket`.
 
 ### 2026-12-10 · Claude · camelCase everywhere we own the name (Arthur)
 
