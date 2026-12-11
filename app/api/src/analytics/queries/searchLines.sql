@@ -85,10 +85,16 @@ SELECT
     'category': coalesce((SELECT groups FROM top_groups WHERE dimension = 'category'), []),
     'storeUf': coalesce((SELECT groups FROM top_groups WHERE dimension = 'storeUf'), [])
   } AS picked,
+  -- Only the page is sorted out and built; the totals above read every match.
+  -- The list repeats the page's sort: LIMIT picks the rows, but a list keeps no order on its own.
   coalesce((
-    SELECT list_slice(
-      list(picked ORDER BY list_position(['ean', 'identified', 'description', 'all'], bucket),
-        brand NULLS LAST, "issuedOn" DESC, "accessKey", "lineNo"),
-      $offset + 1, $offset + $limit)
-    FROM picked
+    SELECT list(page ORDER BY
+      list_position(['ean', 'identified', 'description', 'all'], page.bucket),
+      page.brand NULLS LAST, page."issuedOn" DESC, page."accessKey", page."lineNo")
+    FROM (
+      SELECT * FROM picked
+      ORDER BY list_position(['ean', 'identified', 'description', 'all'], bucket),
+        brand NULLS LAST, "issuedOn" DESC, "accessKey", "lineNo"
+      LIMIT $limit OFFSET $offset
+    ) page
   ), []) AS rows;

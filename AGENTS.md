@@ -477,6 +477,15 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
   - `countDistinct` was removed.
 - **Checked:** `test/analyticsFixture.test.ts` covers that two pages return different rows while the totals stay the same. On the real snapshot it shows 375 receipts / 4,159 lines, Cabelos 28 / 40, and "coca" split between `identified` 58 and `description` 2. Checked in the browser.
 - **Noticed, not changed:** the brand match uses `contains`, so "coca" also finds Mococa as an identified brand.
+- **Codex review of `ee207f8`, fixed:**
+  - **`useDb` keeps only the latest request.** An older answer that arrives late is dropped. This applies to every screen.
+  - **The Explorer answer carries the params it was asked with,** so the page indicator and the selected card follow what is on screen. While the next answer loads, the results stay visible but dimmed (`.is-loading`) and closed to clicks.
+  - **SQL:** the table page uses its own `ORDER BY … LIMIT … OFFSET` subquery. The totals still read every match.
+  - **Checked in the browser:**
+    - page 2 was delayed by 3 s while a newer "coca" search ran, and "coca" stayed on screen;
+    - during a slow page turn, the indicator kept "1–100" and the rows took no clicks.
+    - The pages equal slices of the full ordering at offsets 0, 100 and 300.
+  - The dashboard has no test runner, so the race is covered by that browser check, not by a unit test.
 
 ### 2026-12-11 · Explorer and populated snapshot validation
 

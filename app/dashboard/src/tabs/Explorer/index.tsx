@@ -22,8 +22,10 @@ export const ExplorerTab = () => {
 
   const params = { ...search, bucket: bucket ?? undefined, offset, limit: PAGE_SIZE };
 
+  // The answer keeps the params it was asked with: page and bucket on screen come from it,
+  // not from the click that may still be loading.
   const { data, error, isLoading } = useDb(
-    () => ask("searchLines", params),
+    async () => ({ shown: params, ...(await ask("searchLines", params)) }),
     [JSON.stringify(params)],
   );
 
@@ -53,11 +55,16 @@ export const ExplorerTab = () => {
 
       {isLoading && <p role="status" className="muted">Carregando…</p>}
 
-      {/* The previous answer stays on screen while a page loads, so the view keeps its place. */}
+      {/* The previous answer stays on screen while a page loads, so the view keeps its place,
+          but dimmed and closed to clicks until the new one arrives. */}
       {data && (
-        <>
+        <div className={isLoading ? "stack is-loading" : "stack"} aria-busy={isLoading}>
           <p className="muted">Notas no recorte: {data.base.receipts} · Com itens correspondentes: {data.matchedReceipts}{excludedReceiptsLabel(data.base.noItemsExcluded)}</p>
-          <BucketCards buckets={data.buckets} selected={bucket} onSelect={selectBucket} />
+          <BucketCards
+            buckets={data.buckets}
+            selected={data.shown.bucket ?? null}
+            onSelect={selectBucket}
+          />
           <p className="muted">Clique numa linha para ver a nota inteira.</p>
           {data.picked.lines > 0 && <Breakdowns picked={data.picked} />}
 
@@ -65,7 +72,7 @@ export const ExplorerTab = () => {
             <section className="panel scroll">
               <LinesTable lines={data.rows} selected={selectedLine} onSelect={setSelectedLine} />
               <Pager
-                offset={offset}
+                offset={data.shown.offset}
                 pageSize={PAGE_SIZE}
                 total={data.picked.lines}
                 onChange={turnPage}
@@ -76,7 +83,7 @@ export const ExplorerTab = () => {
               <Basket accessKey={selectedLine.accessKey} lineNo={selectedLine.lineNo} />
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
