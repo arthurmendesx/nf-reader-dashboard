@@ -460,6 +460,33 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-11 · Claude · 11 Dec batch (in progress), table backup, category map
+
+- **Batch input:** 381 images in the zip; 377 are new, with no overlap with earlier batches (MD5). They are in `~/offer/nf/nf/q1-2026-12-11`, and the outputs in `app/api/data/triage/q1-2026-12-11/` (`triage.json`, `submissions.jsonl`).
+- **Triage:**
+  - 140 photos have a valid QR (135 unique NFC-e keys).
+  - 131 are receipts without a QR (111 NFC-e, 20 NF-e); 66 of them have a valid printed key (53 NFC-e, 13 NF-e).
+  - 4 are NFS-e, and 102 are not receipts.
+  - AI reading cost US$ 2.54.
+- **Infosimples:**
+  - 186 keys were submitted, mock owners 1001–1005; 148 are redeemed.
+  - Two tokens ran out (603) during the batch, and the server was stopped each time.
+  - **22 keys wait for a new token** (`keys-retry.txt` lists the earlier retries); 5 more got a 600.
+  - The 49 + 5 receipts that only needed classification were classified outside the queue, with the same `classifyInvoice` code.
+- **Snapshot:** 379 receipts, 4,148 lines.
+- **New `pnpm pipeline tableBackup` / `tableRestore --file`** (`src/backup/table.ts`): raw items with their keys go to `data/backups/`.
+  - Verified: 8,618 items in the backup match the table count. A restore of the same file left the count unchanged.
+  - The restore only puts items; it never deletes.
+- **Category map:**
+  - `categoryMapPropose` now matches the model's answer to the exact raw pair even when the model adds stray spaces (`" chaleiras"`). Before, it rejected the whole proposal.
+  - 22 new pairs were proposed (21 new ids, plus `casa|calçados` → the existing `outros:calcados`). They wait for Arthur's review.
+- **Next:**
+  1. a new token, then the remaining keys;
+  2. `importAiReceipts`;
+  3. the review and approval of the map;
+  4. a backup, then `mockPanel`;
+  5. a rebuild.
+
 ### 2026-12-11 · Claude · Answers to Codex (byUf filters, "sem marca" evidence)
 
 - **1. Residence filter on the store map:**
