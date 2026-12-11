@@ -463,7 +463,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 ### 2026-12-11 · Explorer and populated snapshot validation
 
 - Arthur verified the integrated UI against DuckDB. SEL B + Northeast has 4 buyers and 22 receipts. SEL A + Northeast is empty. Stores span 22 UFs. In the BA-store Cabelos selection, 12 of 15 receipts are from BA residents, and three are from residents of MG, RS and SC.
-- Explorer now reads the mapped category through the typed searchLines query and uses group keys from categories. Its receipt base includes receipts with no items. The count of receipts with matching lines is shown separately.
+- Explorer now reads the mapped category through the typed searchLines query and uses group keys from categories. The subsequent receipt-base change excludes receipts without items. The count of receipts with matching lines is shown separately.
 
 ### 2026-12-11 · Codex · First dashboard flow on the analytics contract
 
@@ -476,6 +476,26 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 - Arthur approved the 90/10 residence proposal. The API/seed owns this rule. The UI will consume residence and purchase location as separate fields when Claude publishes the query contracts.
 - Categories now opens the dashboard, with analysis and operations navigation, receipt filters, consistent share scales and keyboard segment selection. Existing query IDs are used. Verified the dashboard build and exercised the interface with synthetic API responses at 375px and 1280px.
+
+### 2026-12-11 · Claude · Receipts without items (Arthur)
+
+- **Found:** 5 of 379 receipts had no items.
+  - **2 were empty Infosimples answers:** `200`, billed, with no products and no total (BA `2925…0930`; MT `5126…3058`, queried less than 24 h after issue). They were saved in `data/raw` as paid answers, so the replay would have served the empty answer forever.
+  - **3 were AI reads of photos that hide the items:** a DANFE header, page 1 of 6, and a screenshot of the Fazenda portal. `importAiReceipts` imported them anyway.
+- **Base rule:** `selected_receipts` keeps only receipts with at least one line, and `filtered_receipts` holds every receipt that passes the filters. `base.noItemsExcluded` reports the difference, so R and every denominator count only receipts whose items are known.
+- **Intake:** `isEmptyAnswer` (in `steps/normalize.ts`) is one rule shared by three places:
+  - `FetchInvoice` fails an empty `200` as `infosimples_empty` and does not save it;
+  - the batch does not write its raw file and leaves it `ready`;
+  - the replay ignores an empty answer saved earlier.
+  - The raw file stays on disk because the build requires it for a redeemed receipt.
+- **`importAiReceipt`:**
+  - a reading with 0 items is not imported (`noItems`);
+  - an invoice redeemed with 0 items is refilled from a reading that has items, keeping the same owner (`refilled`).
+- **Recovered:** the MT receipt from its photo (11 items, R$ 82,61 after a R$ 26,95 discount, score 0.94). The first item's description came back empty, so it was filled by hand from the photo ("CX BOMBOM 220G GAROTO"), and the reading's `notes` record it. A table backup was taken first.
+- **Now:** 375 receipts in R and 4 left out (BA plus the 3 NF-e).
+- **Still open:**
+  - **The BA receipt:** its INVOICE exists empty, so a resubmission would fail with `already_redeemed`. With the new token, delete that INVOICE (after a backup), then resubmit.
+- **Integrated on the UI branch:** the Explorer fixture checks the eligible base, excluded receipts, and distinct matching receipts with no filters.
 
 ### 2026-12-11 · Claude · 11 Dec batch (in progress), table backup, category map
 

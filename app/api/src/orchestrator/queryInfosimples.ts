@@ -2,7 +2,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { imagePath, prepareImage } from "../steps/ingestion.js";
-import { buildChecks, normalizeInvoice } from "../steps/normalize.js";
+import {
+  buildChecks,
+  isEmptyAnswer,
+  normalizeInvoice,
+} from "../steps/normalize.js";
 import { route } from "../steps/routing.js";
 
 import {
@@ -180,13 +184,17 @@ export const queryInfosimples = async (
 
     const { cleaned, hasCpf } = stripConsumerData(response);
     const rawDir = deps.rawDir ?? paths.raw;
+    const isEmpty = isEmptyAnswer(response);
 
-    await mkdir(rawDir, { recursive: true });
+    // An empty 200 is not kept: the replay would serve it forever instead of querying again.
+    if (!isEmpty) {
+      await mkdir(rawDir, { recursive: true });
 
-    await writeFile(
-      join(rawDir, `${accessKey}.json`),
-      JSON.stringify(cleaned, null, 1),
-    );
+      await writeFile(
+        join(rawDir, `${accessKey}.json`),
+        JSON.stringify(cleaned, null, 1),
+      );
+    }
 
     invoice.hasCpf = hasCpf;
 
@@ -201,8 +209,9 @@ export const queryInfosimples = async (
       attempts,
     };
 
-    // an unbilled answer without data (609, 603...) can be tried again in a later batch
-    invoice.status = billable || response.code === 200 ? "queried" : "ready";
+    // an unbilled answer without data (609, 603...) or an empty 200 can be tried again later
+    invoice.status =
+      !isEmpty && (billable || response.code === 200) ? "queried" : "ready";
 
     if (response.code === 606) state.blockedStates.add(stateCode);
 
@@ -213,7 +222,7 @@ export const queryInfosimples = async (
 
     const data = (cleaned as { data?: unknown[] }).data?.[0];
 
-    if (response.code === 200 && data)
+    if (response.code === 200 && data && !isEmpty)
       applyNormalization(invoice, data as Record<string, unknown>);
 
     invoices.save(invoice);

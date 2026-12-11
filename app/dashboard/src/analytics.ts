@@ -66,3 +66,7 @@ export const date = (iso: string | null) =>
 
 export const countDistinct = <T>(items: T[], key: (item: T) => unknown) =>
   new Set(items.map(key)).size;
+
+
+export const excludedReceiptsLabel = (count: number) =>
+  count > 0 ? ` · ${count} ${count === 1 ? "nota" : "notas"} sem itens fora da base` : "";

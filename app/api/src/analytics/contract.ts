@@ -74,6 +74,7 @@ export const base = z.object({
   firstIssuedOn: isoDate.nullable(),
   lastIssuedOn: isoDate.nullable(),
   undatedExcluded: count, // receipts with no issue date dropped by a period filter
+  noItemsExcluded: count, // receipts with no known items, kept out of R
 
   bySource: z.object({
     infosimples: z.object({ receipts: count, lines: count }),

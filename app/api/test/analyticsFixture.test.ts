@@ -144,7 +144,8 @@ describe("byUf across geographies", () => {
     });
 
     expect(receiptsByUf(answer.rows)).toEqual({ BA: 1, SP: 1 });
-    expect(answer.base.receipts).toBe(3);
+    expect(answer.base.receipts).toBe(2);
+    expect(answer.base.noItemsExcluded).toBe(1);
   });
 
   it("opens the receipts behind a clicked UF with the opposite UF as filter", async () => {
@@ -162,13 +163,22 @@ describe("byUf across geographies", () => {
 });
 
 
-it("searches the mapped category and keeps receipts without items in the base", async () => {
+it("searches the mapped category and reports receipts without items separately", async () => {
   const result = await ask("searchLines", { groupKey: "cat:refrigerantes", q: "cola" });
 
-  expect(result.base.receipts).toBe(3);
+  expect(result.base.receipts).toBe(2);
+  expect(result.base.noItemsExcluded).toBe(1);
   expect(result.rows).toHaveLength(2);
   for (const row of result.rows) {
     expect(row.category).toBe("Refrigerantes");
     expect(row.bucket).toBe("identified");
   }
+});
+
+
+it("matches every eligible receipt in an unfiltered Explorer search", async () => {
+  const { base, rows } = await ask("searchLines", {});
+  expect(base.receipts).toBe(2);
+  expect(base.noItemsExcluded).toBe(1);
+  expect(new Set(rows.map(row => row.accessKey)).size).toBe(base.receipts);
 });

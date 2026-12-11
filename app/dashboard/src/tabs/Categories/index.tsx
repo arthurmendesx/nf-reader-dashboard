@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { money } from "../../api";
-import { ask } from "../../analytics";
+import { ask, excludedReceiptsLabel } from "../../analytics";
 import { ErrorBox } from "../../components";
 import { SampleHeader } from "../../SampleHeader";
 import { useDb } from "../../useDb";
@@ -47,7 +47,7 @@ const Results = ({ filters }: { filters: CategoryFilters }) => {
       {base && segment && (
         <>
           <p className="muted">
-            Base: {base.buyers} compradores · {base.receipts} notas · {base.lines} linhas ·{" "}
+            Base: {base.buyers} compradores · {base.receipts} notas{excludedReceiptsLabel(base.noItemsExcluded)} · {base.lines} linhas ·{" "}
             {money(base.spend)} valor bruto das linhas. Clique num segmento para
             ver as categorias.
           </p>
@@ -74,7 +74,7 @@ const Results = ({ filters }: { filters: CategoryFilters }) => {
         </>
       )}
 
-      {data && !segment && <p className="muted">Nenhuma nota nesse filtro.</p>}
+      {data && !segment && <p className="muted">Nenhuma nota nesse filtro{excludedReceiptsLabel(data.base.noItemsExcluded)}.</p>}
     </div>
   );
 };

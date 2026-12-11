@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type Bucket, type SearchLine, ask } from "../../analytics";
+import { type Bucket, type SearchLine, ask, excludedReceiptsLabel } from "../../analytics";
 import { ErrorBox } from "../../components";
 import { SampleHeader } from "../../SampleHeader";
 import { useDb } from "../../useDb";
@@ -40,7 +40,7 @@ export const ExplorerTab = () => {
 
       {data && !isLoading && (
         <>
-          <p className="muted">Notas no recorte: {data.base.receipts} · Com itens correspondentes: {new Set(lines.map(line => line.accessKey)).size}</p>
+          <p className="muted">Notas no recorte: {data.base.receipts} · Com itens correspondentes: {new Set(lines.map(line => line.accessKey)).size}{excludedReceiptsLabel(data.base.noItemsExcluded)}</p>
           <BucketCards lines={lines} selected={bucket} onSelect={setBucket} />
           <p className="muted">Clique numa linha para ver a nota inteira.</p>
           {visibleLines.length > 0 && <Breakdowns lines={visibleLines} />}
