@@ -109,32 +109,63 @@ const receipt = z.object({
 const envelope = <Row extends z.ZodType>(row: Row) =>
   z.object({ snapshot, base, rows: z.array(row) });
 
+const searchBucket = z.enum(["all", "ean", "identified", "description"]);
+
+const searchGroup = z.object({ name: z.string().nullable(), receipts: count });
+
 // ---------- queries ----------
 
 export const QUERY_CONTRACT = {
+  // Free search over lines. Cards and charts come computed over every match; `rows` is one
+  // page of the chosen bucket (all buckets when omitted).
   searchLines: {
     params: selection.extend({
       ...focus.shape,
       segment: z.string().min(1).optional(),
       q: z.string().trim().max(100).optional(),
+      bucket: searchBucket.optional(),
+      limit: z.number().int().min(1).max(500).default(100),
+      offset: z.number().int().min(0).default(0),
     }),
-    response: envelope(z.object({
-      accessKey: receipt.shape.accessKey,
-      lineNo: count,
-      bucket: z.enum(["all", "ean", "identified", "description"]),
-      issuedOn: isoDate.nullable(),
-      storeUf: uf.nullable(),
-      storeCity: z.string().nullable(),
-      issuerCnpj: z.string(),
-      issuerName: z.string().nullable(),
-      description: z.string().nullable(),
-      brand: z.string().nullable(),
-      category: z.string().nullable(),
-      quantity: z.number().nullable(),
-      unit: z.string().nullable(),
-      unitPrice: money.nullable(),
-      lineTotal: money.nullable(),
-    })),
+    response: envelope(
+      z.object({
+        accessKey: receipt.shape.accessKey,
+        lineNo: count,
+        bucket: searchBucket,
+        issuedOn: isoDate.nullable(),
+        storeUf: uf.nullable(),
+        storeCity: z.string().nullable(),
+        issuerCnpj: z.string(),
+        issuerName: z.string().nullable(),
+        description: z.string().nullable(),
+        brand: z.string().nullable(),
+        category: z.string().nullable(),
+        quantity: z.number().nullable(),
+        unit: z.string().nullable(),
+        unitPrice: money.nullable(),
+        lineTotal: money.nullable(),
+      }),
+    ).extend({
+      matchedReceipts: count,
+      buckets: z.array(
+        z.object({
+          bucket: searchBucket,
+          lines: count,
+          receipts: count,
+          stores: count,
+          ufs: count,
+          spend: money,
+        }),
+      ),
+      // The chosen bucket: how many lines the pages hold, and its top 10 groups per chart.
+      picked: z.object({
+        lines: count,
+        receipts: count,
+        brand: z.array(searchGroup),
+        category: z.array(searchGroup),
+        storeUf: z.array(searchGroup),
+      }),
+    }),
   },
 
   // Filter and period options, so nothing is hardcoded in the front.

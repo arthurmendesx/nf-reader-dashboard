@@ -64,9 +64,6 @@ export const percent = (part: number, whole: number) =>
 export const date = (iso: string | null) =>
   iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR") : "—";
 
-export const countDistinct = <T>(items: T[], key: (item: T) => unknown) =>
-  new Set(items.map(key)).size;
-
 
 export const excludedReceiptsLabel = (count: number) =>
   count > 0 ? ` · ${count} ${count === 1 ? "nota" : "notas"} sem itens fora da base` : "";

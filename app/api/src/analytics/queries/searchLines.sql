@@ -3,6 +3,8 @@
 -- `ean`: the EAN is exactly the one searched; the product is certain, its brand may be empty.
 -- `description`: only the raw description matches (every search word appears in it), so
 -- it is a possible match the classifier did not confirm. With no search, every line is `all`.
+-- Totals and charts are computed here over every match; only `rows` is one page, so the
+-- answer stays small however many lines the panel holds.
 WITH search AS (
   SELECT
     upper(strip_accents(trim(coalesce($q, '')))) AS q,
@@ -37,7 +39,56 @@ results AS (
     issuer_name AS "issuerName", description, brand, mapped_category AS category,
     quantity, unit, unit_price AS "unitPrice", line_total AS "lineTotal"
   FROM matched WHERE bucket IS NOT NULL
+),
+picked AS (SELECT * FROM results WHERE $bucket IS NULL OR bucket = $bucket),
+top_groups AS (
+  SELECT dimension, list({'name': name, 'receipts': receipts::INTEGER} ORDER BY receipts DESC, name)
+    FILTER (WHERE rank <= 10) AS groups
+  FROM (
+    SELECT dimension, name, receipts,
+      row_number() OVER (PARTITION BY dimension ORDER BY receipts DESC, name) AS rank
+    FROM (
+      SELECT 'brand' AS dimension, brand AS name, count(DISTINCT "accessKey") AS receipts
+      FROM picked GROUP BY ALL
+      UNION ALL
+      SELECT 'category', category, count(DISTINCT "accessKey") FROM picked GROUP BY ALL
+      UNION ALL
+      SELECT 'storeUf', "storeUf", count(DISTINCT "accessKey") FROM picked GROUP BY ALL
+    )
+  )
+  GROUP BY dimension
 )
-SELECT coalesce(list(results ORDER BY list_position(['ean', 'identified', 'description', 'all'], bucket),
-  brand NULLS LAST, "issuedOn" DESC, "accessKey", "lineNo"), []) AS rows
-FROM results;
+SELECT
+  (SELECT count(DISTINCT "accessKey") FROM results)::INTEGER AS "matchedReceipts",
+  coalesce((
+    SELECT list({
+      'bucket': bucket,
+      'lines': lines,
+      'receipts': receipts,
+      'stores': stores,
+      'ufs': ufs,
+      'spend': spend
+    } ORDER BY list_position(['ean', 'identified', 'description', 'all'], bucket))
+    FROM (
+      SELECT bucket, count(*)::INTEGER AS lines,
+        count(DISTINCT "accessKey")::INTEGER AS receipts,
+        count(DISTINCT "issuerCnpj")::INTEGER AS stores,
+        count(DISTINCT "storeUf")::INTEGER AS ufs,
+        round(coalesce(sum("lineTotal"), 0), 2) AS spend
+      FROM results GROUP BY bucket
+    )
+  ), []) AS buckets,
+  {
+    'lines': (SELECT count(*) FROM picked)::INTEGER,
+    'receipts': (SELECT count(DISTINCT "accessKey") FROM picked)::INTEGER,
+    'brand': coalesce((SELECT groups FROM top_groups WHERE dimension = 'brand'), []),
+    'category': coalesce((SELECT groups FROM top_groups WHERE dimension = 'category'), []),
+    'storeUf': coalesce((SELECT groups FROM top_groups WHERE dimension = 'storeUf'), [])
+  } AS picked,
+  coalesce((
+    SELECT list_slice(
+      list(picked ORDER BY list_position(['ean', 'identified', 'description', 'all'], bucket),
+        brand NULLS LAST, "issuedOn" DESC, "accessKey", "lineNo"),
+      $offset + 1, $offset + $limit)
+    FROM picked
+  ), []) AS rows;

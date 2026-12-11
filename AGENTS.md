@@ -460,6 +460,24 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-11 · Claude · Explorer search paged (Arthur)
+
+- **Problem:** with no search text, `searchLines` returned every line (4,159 lines, about 1.5 MB), and the cards and charts added them up in the browser.
+- **The answer is now computed by the API:**
+  - `buckets`: one card per bucket (lines, receipts, stores, UFs, spend);
+  - `matchedReceipts`: receipts with at least one matching line;
+  - `picked`: the chosen `bucket`, with its line and receipt counts plus the top 10 per chart (brand, category, store UF);
+  - `rows`: only one page (`limit`, default 100 and at most 500, plus `offset`).
+  - The answer with no filter is now about 39 KB.
+- **Front:**
+  - the cards and charts read those totals;
+  - choosing a bucket queries again instead of filtering in the browser;
+  - `Pager` shows "Linhas 1–100 de N";
+  - the previous answer stays on screen while a page loads, so the view keeps its place;
+  - `countDistinct` was removed.
+- **Checked:** `test/analyticsFixture.test.ts` covers that two pages return different rows while the totals stay the same. On the real snapshot it shows 375 receipts / 4,159 lines, Cabelos 28 / 40, and "coca" split between `identified` 58 and `description` 2. Checked in the browser.
+- **Noticed, not changed:** the brand match uses `contains`, so "coca" also finds Mococa as an identified brand.
+
 ### 2026-12-11 · Explorer and populated snapshot validation
 
 - Arthur verified the integrated UI against DuckDB. SEL B + Northeast has 4 buyers and 22 receipts. SEL A + Northeast is empty. Stores span 22 UFs. In the BA-store Cabelos selection, 12 of 15 receipts are from BA residents, and three are from residents of MG, RS and SC.

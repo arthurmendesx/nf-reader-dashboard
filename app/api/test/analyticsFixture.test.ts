@@ -177,8 +177,24 @@ it("searches the mapped category and reports receipts without items separately",
 
 
 it("matches every eligible receipt in an unfiltered Explorer search", async () => {
-  const { base, rows } = await ask("searchLines", {});
+  const { base, rows, matchedReceipts } = await ask("searchLines", {});
   expect(base.receipts).toBe(2);
   expect(base.noItemsExcluded).toBe(1);
   expect(new Set(rows.map(row => row.accessKey)).size).toBe(base.receipts);
+  expect(matchedReceipts).toBe(base.receipts);
+});
+
+it("pages the lines while the cards and charts keep counting every match", async () => {
+  const first = await ask("searchLines", { limit: 1 });
+  const second = await ask("searchLines", { limit: 1, offset: 1 });
+
+  expect(first.rows).toHaveLength(1);
+  expect(second.rows).toHaveLength(1);
+  expect(first.rows[0].accessKey).not.toBe(second.rows[0].accessKey);
+
+  for (const page of [first, second]) {
+    expect(page.picked).toMatchObject({ lines: 2, receipts: 2 });
+    expect(page.buckets).toEqual([expect.objectContaining({ bucket: "all", lines: 2, receipts: 2 })]);
+    expect(page.picked.storeUf.map(({ name }) => name).sort()).toEqual(["BA", "SP"]);
+  }
 });

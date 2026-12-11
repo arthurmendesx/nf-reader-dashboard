@@ -1,7 +1,10 @@
 import { money } from "../../api";
 import { type Bucket, type QueryParams, type SearchLine, date } from "../../analytics";
 
-export type Search = QueryParams<"searchLines">;
+// The form's own fields; bucket and page are chosen below it.
+export type Search = Omit<QueryParams<"searchLines">, "bucket" | "offset" | "limit">;
+
+export const PAGE_SIZE = 100;
 
 export const FILTERS: { kind: "segment" | "groupKey" | "brand" | "storeUf"; label: string }[] = [
   { kind: "segment", label: "Segmento" },
