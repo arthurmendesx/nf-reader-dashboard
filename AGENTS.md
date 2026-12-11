@@ -460,6 +460,21 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-11 · Claude · New Infosimples token: pending keys resubmitted
+
+- **Before:** 46 keys had no receipt. 20 had hit 603 (all SP), 14 had a 600, and 12 had other codes (612, 615, 608, 620, fetch failed). The other 12 were not resubmitted.
+- **Resubmitted 34**, in batches of 5, with a stop on 603/601 (it never triggered):
+  - all 20 SP receipts were redeemed;
+  - 6 of the 14 with a 600 were redeemed;
+  - 8 still get a 600: 6 BA, 1 RR, 1 RN.
+- **The BA receipt `2925…0930`:** backed up, its empty INVOICE deleted, then resubmitted. It got a 600 again. Its INVOICE no longer exists, so a later retry will not fail with `already_redeemed`.
+- `importAiReceipts` was run (a rerun imports 0), then `mockPanel` (4 new profiles, 45 reassigned; a rerun changes 0), then `analyticsBuild`.
+  - Backups: `data/backups/…T22-20-37-466Z.json` (before the delete) and `…T22-37-38-502Z.json` (before `mockPanel`).
+- **New snapshot:** 423 receipts received; base 420 (3 without items), 4,378 lines, R$ 86,537.40 spend, 63 buyers.
+  - The spend jump comes mostly from one NF-e photo read by the AI: a solar generator at R$ 13,374.60 (`3525…7175`). The read is real, not an error.
+  - A receipt from 2014 (`1514…7949`) is real: the key month is 2014-08.
+- **Category map:** 7 lines in 6 receipts have a raw label with no mapping, and 4 have no category. They need `categoryMapPropose`, review and publish.
+
 ### 2026-12-11 · Claude · Explorer search paged (Arthur)
 
 - **Problem:** with no search text, `searchLines` returned every line (4,159 lines, about 1.5 MB), and the cards and charts added them up in the browser.
