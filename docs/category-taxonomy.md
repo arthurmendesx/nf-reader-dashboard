@@ -1,6 +1,6 @@
 # Category taxonomy: proposal (Claude, 2026-12-11)
 
-Status: **approved and published (2026-12-11).** No mapping has changed. The 22 labels proposed on 2026-12-11 are still `proposed`, and since round 1 the build no longer groups by them.
+Status: **approved and published (2026-12-11).** The 22 labels proposed earlier that day were replaced by the catalog mapping.
 
 ## Context
 
