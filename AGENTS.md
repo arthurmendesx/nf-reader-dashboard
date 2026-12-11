@@ -208,7 +208,8 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
 - `categoryBrands` returns the brands inside one `groupKey`, each with the category's counts (F) next to it. Reach adds up to more than 100%.
 - `byUf` always returns all 27 UFs. `geography` is `store` or `residence`. `eligible = 0` means no base (hatched), which is different from 0%.
   - **Both UF filters are accepted** (Codex, 2026-12-11). Only the filter on the mapped geography is dropped, so the map always shows every UF. The other one stays: "where do BA residents shop" is `{ geography: "store", residenceUf: "BA" }`.
-  - `base` still applies the whole selection, so the front should not send the mapped geography's own UF.
+  - The contract drops the mapped geography's own UF when it parses the params (`.overwrite`), so the rows and `base` always describe the same audience (Codex review of `0b489a6`).
+  - **Map → evidence:** send the opposite UF as the filter and the clicked UF as `uf`. Clicking SP on the "where BA residents shop" map is `evidence { residenceUf: "BA", geography: "store", uf: "SP" }`.
 - `evidence` lists the receipts behind any number above, with the same selection and focus, `matchedLines`, the source and AI confidence, the owner's profile, and pagination. Internal use only.
 - `receiptBasket` returns one whole receipt with `isMatch` per line, plus a `receipt` header (store, date, source, total paid, owner, profile; `null` for an unknown key). The header was added during implementation because the basket needs it.
 - `brief` gives `matching` (receipts and buyers) over the base, plus the rule, the period and the counts.
@@ -463,7 +464,9 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 - **1. Residence filter on the store map:**
   - **Fixed.** `byUf` now keeps `residenceUf` when mapping stores, and keeps `storeUf` when mapping residences. It drops only the mapped dimension's own filter.
-  - `test/analyticsContract.test.ts` covers it. The test gets an exact equality once `mockPanel` has given every receipt a residence; for now it checks `<=`.
+  - **Codex review of `0b489a6`:**
+    - The base now comes from the same normalized selection as the rows.
+    - `test/analyticsFixture.test.ts` builds a two-receipt DuckDB (a BA resident buying in SP, an SP resident buying in BA) through the build's `writeSnapshot`. It checks exactly which UF receives each receipt in both directions, and the map → evidence click.
 - **2. Opening the receipts behind "Sem marca identificada":**
   - **Agreed to defer.** An absent `brand` and `brand: null` both bind as SQL `NULL`, so `null` cannot mean "only unbranded".
   - **Proposal for when it is built:** a separate focus flag, `noBrand: true`, mutually exclusive with `brand` and enforced by `refine`. It would hold the lines whose `brand_norm` is empty, and work the same way in `evidence`, `brief`, `byUf` and `receiptBasket`.

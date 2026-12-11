@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { randomUUID } from "node:crypto";
 
@@ -137,6 +137,8 @@ const TABLES = {
 
 type TableName = keyof typeof TABLES;
 
+export type SnapshotRows = Partial<Record<TableName, Obj[]>>;
+
 const REGION_BY_UF = new Map(
   Object.entries(UFS_BY_REGION).flatMap(([region, ufs]) =>
     ufs.map((uf) => [uf, region as Region]),
@@ -212,6 +214,43 @@ const VIEWS = `
 // Rebuilds the analytics snapshot from DynamoDB (what was redeemed and classified) and
 // data/raw (the line-level invoice). Writes a temp file and renames it, so a reader never
 // sees a half-built database.
+// Writes the tables, views and macros into a new DuckDB file. A missing table is created empty,
+// so tests can build a small snapshot from a few fixture rows.
+export const writeSnapshot = async (file: string, rows: SnapshotRows) => {
+  await mkdir(dirname(file), { recursive: true });
+  await rm(file, { force: true });
+
+  const instance = await DuckDBInstance.create(file);
+  const connection = await instance.connect();
+
+  for (const [table, columns] of Object.entries(TABLES)) {
+    const ndjson = `${file}.${table}.ndjson`;
+
+    await writeFile(
+      ndjson,
+      (rows[table as TableName] ?? [])
+        .map((row) => JSON.stringify(row))
+        .join("\n"),
+    );
+
+    const columnTypes = Object.entries(columns)
+      .map(([name, type]) => `${name}: '${type}'`)
+      .join(", ");
+
+    await connection.run(
+      `CREATE TABLE ${table} AS
+       SELECT * FROM read_json('${ndjson}', format = 'newline_delimited', columns = {${columnTypes}})`,
+    );
+
+    await rm(ndjson);
+  }
+
+  await connection.run(VIEWS);
+
+  connection.closeSync();
+  instance.closeSync();
+};
+
 export const buildAnalytics = async () => {
   const {
     InvoicesRepository,
@@ -341,39 +380,9 @@ export const buildAnalytics = async () => {
       `analyticsBuild aborted: ${missingRaw.length} receipt(s) without raw data: ${missingRaw.join(", ")}`,
     );
 
-  await mkdir(paths.analytics, { recursive: true });
-
   const tempDb = `${paths.analyticsDb}.tmp`;
 
-  await rm(tempDb, { force: true });
-
-  const instance = await DuckDBInstance.create(tempDb);
-  const connection = await instance.connect();
-
-  for (const [table, columns] of Object.entries(TABLES)) {
-    const file = join(paths.analytics, `${table}.ndjson`);
-
-    await writeFile(
-      file,
-      rows[table as TableName].map((row) => JSON.stringify(row)).join("\n"),
-    );
-
-    const columnTypes = Object.entries(columns)
-      .map(([name, type]) => `${name}: '${type}'`)
-      .join(", ");
-
-    await connection.run(
-      `CREATE TABLE ${table} AS
-       SELECT * FROM read_json('${file}', format = 'newline_delimited', columns = {${columnTypes}})`,
-    );
-
-    await rm(file);
-  }
-
-  await connection.run(VIEWS);
-
-  connection.closeSync();
-  instance.closeSync();
+  await writeSnapshot(tempDb, rows);
 
   await rename(tempDb, paths.analyticsDb);
 
