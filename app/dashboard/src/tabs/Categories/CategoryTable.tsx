@@ -13,8 +13,8 @@ const OpenTags = ({ statuses }: Pick<CategoryRow, "statuses">) =>
       </span>
     ));
 
-// The categories of one segment: incidence and spend share drawn as bars scaled to the
-// segment's largest category, with every count beside them so no share loses its base.
+// The categories of one segment: incidence and spend share drawn on a shared
+// zero-to-one scale, with every count beside them so no share loses its base.
 export const CategoryTable = ({
   segment,
   categories,
@@ -58,7 +58,7 @@ export const CategoryTable = ({
                   <span
                     className="bar-fill"
                     style={{
-                      width: `${(100 * share(row)) / Math.max(...categories.map(share))}%`,
+                      width: `${100 * (share(row) || 0)}%`,
                     }}
                   />
                 </span>

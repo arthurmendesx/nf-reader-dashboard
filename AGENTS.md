@@ -352,6 +352,11 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-11 · Codex · Dashboard presentation layer
+
+- Arthur approved the 90/10 residence proposal. The API/seed owns this rule. The UI will consume residence and purchase location as separate fields when Claude publishes the query contracts.
+- Categories now opens the dashboard, with analysis and operations navigation, receipt filters, consistent share scales and keyboard segment selection. Existing query IDs are used. Verified the dashboard build and exercised the interface with synthetic API responses at 375px and 1280px.
+
 ### 2026-12-10 · Arthur / Codex · Internal demo and panel integration
 
 - Arthur confirmed demographic exploration with simulated panelists is in scope now. Section 4.4 records the assignment and profile contract for both the demo and the future panel integration. This entry documents design only.

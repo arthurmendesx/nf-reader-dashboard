@@ -48,9 +48,9 @@ export const SegmentCharts = ({
         <section key={key} className="panel chart">
           <h3>{title} por segmento</h3>
           <p className="muted">{hint(segments[0])}</p>
-          <ResponsiveContainer width="100%" height={36 + data.length * 30}>
+          <div className="chart-viewport"><ResponsiveContainer width="100%" height={36 + data.length * 30}>
             <BarChart data={data} layout="vertical" margin={{ left: 8, right: 170 }}>
-              <XAxis type="number" domain={[0, "dataMax"]} hide />
+              <XAxis type="number" domain={[0, 1]} hide />
               <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 12 }} />
               <Bar
                 dataKey="share"
@@ -64,7 +64,7 @@ export const SegmentCharts = ({
                 ))}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer></div>
         </section>
       );
     })}
