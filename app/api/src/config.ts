@@ -19,7 +19,7 @@ export const paths = {
   groundTruth: resolve(root, "data/rag/ground_truth.json"),
   ragLastRun: resolve(root, "data/rag/last_run.json"),
 
-  // Derived from DynamoDB + data/raw by `pnpm pipeline analytics-build`; safe to delete.
+  // Derived from DynamoDB + data/raw by `pnpm pipeline analyticsBuild`; safe to delete.
   analytics: resolve(root, "data/analytics"),
   analyticsDb: resolve(root, "data/analytics/analytics.duckdb"),
 

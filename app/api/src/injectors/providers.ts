@@ -9,6 +9,7 @@ import {
   InfosimplesProvider,
   InfosimplesReplayProvider,
 } from "../providers/infosimples/index.js";
+import { PanelProfileProvider } from "../providers/panelProfile/index.js";
 import { VectorStoreProvider } from "../providers/vectorStore/index.js";
 
 import { Injector } from "./factory.js";
@@ -25,6 +26,8 @@ export const providers = new Injector({
 
   InfosimplesProvider,
   InfosimplesReplayProvider,
+
+  PanelProfileProvider,
 
   VectorStoreProvider,
 

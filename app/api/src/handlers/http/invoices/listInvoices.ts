@@ -17,7 +17,7 @@ export const listInvoices: HttpRoute = {
     const parsed = querySchema.safeParse(query);
 
     if (!parsed.success)
-      return { status: 400, body: { error: "invalid_parameters" } };
+      return { status: 400, body: { error: "invalidParameters" } };
 
     const { limit, panelistId } = parsed.data;
 

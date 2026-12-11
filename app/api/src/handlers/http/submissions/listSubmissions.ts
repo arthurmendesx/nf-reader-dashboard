@@ -16,7 +16,7 @@ export const listSubmissions: HttpRoute = {
     const parsed = querySchema.safeParse(query);
 
     if (!parsed.success)
-      return { status: 400, body: { error: "invalid_limit" } };
+      return { status: 400, body: { error: "invalidLimit" } };
 
     const { SubmissionsRepository } = inject.provide("SubmissionsRepository");
 

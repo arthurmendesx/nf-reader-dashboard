@@ -1,50 +1,34 @@
--- Categories screen: receipt incidence and spend, by segment -> category.
--- R = receipts after the store/date filters, the base of every share.
--- Incidence counts a receipt once per segment or category, so the shares do not add up to
--- 100%. Spend is the gross line value: receipt-level discounts are never split across lines.
--- `open_lines` are lines whose raw label is still pending, unmapped or only proposed.
+-- Segment -> category incidence and spend over R. One row: { rows }.
 WITH r AS (
-  SELECT access_key
-  FROM receipt
-  WHERE ($uf IS NULL OR store_uf = $uf)
-    AND ($from IS NULL OR issued_on >= $from::DATE)
-    AND ($to IS NULL OR issued_on <= $to::DATE)
+  SELECT * FROM selected_receipts(
+    $from, $to, $storeUf, $excludeAi, $selGroup, $ageBand, $region, $residenceUf, $gender
+  )
 ),
-
-l AS (
-  SELECT v.* FROM v_line v JOIN r USING (access_key)
-),
-
-base AS (
-  SELECT
-    (SELECT count(*) FROM r)::INTEGER AS base_receipts,
-    count(*)::INTEGER AS base_lines,
-    round(sum(line_total), 2) AS base_spend
-  FROM l
-),
-
+l AS (SELECT l.* FROM v_line l JOIN r USING (access_key)),
 grouped AS (
   SELECT
-    CASE WHEN GROUPING(mapped_category_id, mapped_category) = 0 THEN 'category' ELSE 'segment' END
-      AS level,
+    CASE WHEN GROUPING(group_key) = 1 THEN 'segment' ELSE 'category' END AS level,
+    CASE
+      WHEN GROUPING(group_key) = 0 THEN group_key
+      WHEN mapped_segment IS NULL THEN 'none'
+      ELSE 'seg:' || mapped_segment
+    END AS "groupKey",
     mapped_segment AS segment,
-    mapped_category_id AS category_id,
-    mapped_category AS category,
+    CASE WHEN GROUPING(group_key) = 0 THEN any_value(mapped_category) END AS category,
     count(DISTINCT access_key)::INTEGER AS receipts,
-    count(DISTINCT issuer_cnpj)::INTEGER AS stores,
+    count(DISTINCT panelist_id)::INTEGER AS buyers,
     count(*)::INTEGER AS lines,
-    round(sum(line_total), 2) AS spend,
-    count(*) FILTER (WHERE mapping_status IS DISTINCT FROM 'approved')::INTEGER AS open_lines,
-    list(DISTINCT mapping_status ORDER BY mapping_status) AS statuses
+    round(coalesce(sum(line_total), 0), 2) AS spend,
+    count(DISTINCT issuer_cnpj)::INTEGER AS stores,
+    count(*) FILTER (WHERE mapping_status IS DISTINCT FROM 'approved')::INTEGER AS "openLines",
+    count(DISTINCT access_key) FILTER (
+      WHERE mapping_status IS DISTINCT FROM 'approved'
+    )::INTEGER AS "openReceipts"
   FROM l
-  GROUP BY GROUPING SETS ((mapped_segment), (mapped_segment, mapped_category_id, mapped_category))
+  GROUP BY GROUPING SETS ((mapped_segment), (mapped_segment, group_key))
 )
-
-SELECT grouped.*, base.*
-FROM grouped, base
-ORDER BY
-  sum(spend) OVER (PARTITION BY segment) DESC NULLS LAST,
-  segment NULLS LAST,
-  level DESC,
-  receipts DESC,
-  spend DESC;
+SELECT coalesce(
+  list(grouped ORDER BY segment NULLS LAST, level DESC, receipts DESC, "groupKey"),
+  []
+) AS rows
+FROM grouped;

@@ -63,7 +63,7 @@ export const runRagClassify = async ({
     createRagDeps(),
   );
 
-  // rag-eval prints these settings next to the accuracy
+  // ragEval prints these settings next to the accuracy
   await mkdir(dirname(paths.ragLastRun), { recursive: true });
   await writeFile(paths.ragLastRun, JSON.stringify(summary, null, 2));
 

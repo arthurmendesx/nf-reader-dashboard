@@ -10,11 +10,11 @@ export const RouteInfo = ({ result }: { result: ApiResult<unknown> | null }) =>
     </div>
   );
 
-// A route that is not written yet answers 404 route_not_found: the screen says which one.
+// A route that is not written yet answers 404 routeNotFound: the screen says which one.
 export const ErrorBox = ({ error }: { error: Error | null }) => {
   if (!error) return null;
 
-  if (error instanceof ApiError && error.code === "route_not_found")
+  if (error instanceof ApiError && error.code === "routeNotFound")
     return (
       <div className="notice">
         Esta tela espera a rota <code>{error.route.split("?")[0]}</code>, que ainda não existe

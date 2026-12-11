@@ -97,7 +97,7 @@ export const dryRunSummary = (result: BatchResult) => {
 
   if (result.pendingBrasilApiImages.length)
     lines.push(
-      `${result.pendingBrasilApiImages.length} CNPJ(s) sem cache da BrasilAPI (use --with-brasilapi para consultar, gratuito mas ~4 s cada)`,
+      `${result.pendingBrasilApiImages.length} CNPJ(s) sem cache da BrasilAPI (use --withBrasilApi para consultar, gratuito mas ~4 s cada)`,
     );
 
   if (result.discarded.length)

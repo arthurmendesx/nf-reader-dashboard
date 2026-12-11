@@ -74,7 +74,7 @@ const handleRequest = async (
     try {
       body = await readBody(request);
     } catch {
-      return send(response, 400, { error: "invalid_json" });
+      return send(response, 400, { error: "invalidJson" });
     }
 
     const result = await route.handle({
@@ -88,7 +88,7 @@ const handleRequest = async (
     return send(response, result.status, result.body);
   }
 
-  send(response, 404, { error: "route_not_found" });
+  send(response, 404, { error: "routeNotFound" });
 };
 
 export const startServer = () =>
@@ -96,7 +96,7 @@ export const startServer = () =>
     handleRequest(request, response).catch((error) => {
       console.error(`HTTP_ERROR ${request.method} ${request.url}`, error);
 
-      send(response, 500, { error: "internal_error" });
+      send(response, 500, { error: "internalError" });
     });
   }).listen(HTTP_PORT, () =>
     console.log(`HTTP on http://localhost:${HTTP_PORT}`),

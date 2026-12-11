@@ -1,7 +1,10 @@
 import { CategoriesRepository } from "../entities/Categories/repositories/index.js";
 import { CompaniesRepository } from "../entities/Companies/repositories/index.js";
 import { InvoicesRepository } from "../entities/Invoices/repositories/index.js";
-import { PanelistsRepository } from "../entities/Panelists/repositories/index.js";
+import {
+  PanelistProfilesRepository,
+  PanelistsRepository,
+} from "../entities/Panelists/repositories/index.js";
 import { ProductsRepository } from "../entities/Products/repositories/index.js";
 import { SubmissionsRepository } from "../entities/Submissions/repositories/index.js";
 
@@ -15,6 +18,7 @@ export const repositories = new Injector({
   InvoicesRepository,
 
   PanelistsRepository,
+  PanelistProfilesRepository,
 
   ProductsRepository,
 

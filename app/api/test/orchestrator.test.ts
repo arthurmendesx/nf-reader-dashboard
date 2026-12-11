@@ -229,7 +229,7 @@ describe("orchestrator", () => {
     expect(invoiceAt(3).status).toBe("ready");
   });
 
-  it("dry-run does not call Infosimples and only uses the BrasilAPI cache", async () => {
+  it("dryRun does not call Infosimples and only uses the BrasilAPI cache", async () => {
     seed(deps.invoices, [accessKey("41", 1)]);
 
     const result = await run({ dryRun: true });
@@ -240,7 +240,7 @@ describe("orchestrator", () => {
     expect(result.invoices).toHaveLength(1);
   });
 
-  it("dry-run with BrasilAPI outside the cache leaves the invoice pending", async () => {
+  it("dryRun with BrasilAPI outside the cache leaves the invoice pending", async () => {
     seed(deps.invoices, [accessKey("41", 1)]);
     deps.brasilApi.getCached.mockResolvedValueOnce(null);
 
@@ -287,7 +287,7 @@ describe("orchestrator", () => {
     );
   });
 
-  it("--prioritize-non-supermarket puts CNAEs outside 4711/4712 first, keeping the order", async () => {
+  it("--prioritizeNonSupermarket puts CNAEs outside 4711/4712 first, keeping the order", async () => {
     seed(deps.invoices, [
       accessKey("41", 1),
       accessKey("41", 2),

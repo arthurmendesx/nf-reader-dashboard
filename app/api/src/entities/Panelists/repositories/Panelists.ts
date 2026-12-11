@@ -49,6 +49,15 @@ export class PanelistsRepository {
     return this.db.queryIndex.bySegment.byPanelist.all({ segment, panelistId });
   }
 
+  // A plain put, so moving an invoice to another owner can be rerun.
+  async saveItem(item: PurchasedItem) {
+    await this.db.create(item);
+  }
+
+  async deleteItem(key: PurchasedItemKey) {
+    await this.db.delete(key);
+  }
+
   // `issuedAt` rebuilds the indexes' range key: an update only indexes what it receives.
   async setItemClassification({
     category,

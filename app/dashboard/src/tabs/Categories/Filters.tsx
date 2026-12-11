@@ -1,35 +1,45 @@
 import type { FormEvent } from "react";
 
-import { type FilterOption, query } from "../../analytics";
+import { ask } from "../../analytics";
+import { ErrorBox } from "../../components";
 import { useDb } from "../../useDb";
 
 import type { CategoryFilters } from "./config";
 
-// Store and date filters only: they define R, the base of every share on the screen.
-export const Filters = ({ onChange }: { onChange: (filters: CategoryFilters) => void }) => {
-  const { data } = useDb(() => query<FilterOption>("explorer-options"), []);
-
-  const ufs = (data?.rows ?? []).filter(({ kind }) => kind === "uf");
+const fields = [
+  ["selGroup", "SEL"], ["region", "Região de residência"], ["residenceUf", "UF de residência"],
+  ["ageBand", "Faixa etária"], ["gender", "Gênero"], ["storeUf", "UF da loja"],
+] as const;
+export const Filters = ({
+  onChange,
+}: {
+  onChange: (filters: CategoryFilters) => void;
+}) => {
+  const { data, error } = useDb(() => ask("filterOptions", {}), []);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    const values = Object.fromEntries(new FormData(event.currentTarget)) as CategoryFilters;
+    event.preventDefault();
+    const values = Object.fromEntries(
+      new FormData(event.currentTarget),
+    ) as CategoryFilters;
 
-    onChange(Object.fromEntries(Object.entries(values).filter(([, value]) => value)));
+    onChange(
+      Object.fromEntries(Object.entries(values).filter(([, value]) => value)),
+    );
   };
 
   return (
-    <form className="toolbar" onChange={submit}>
-      <label>
-        UF da loja
-        <select name="uf">
-          <option value="">todas</option>
-          {ufs.map(({ value, lines }) => (
-            <option key={value} value={value}>
-              {value} ({lines})
-            </option>
-          ))}
+    <form className="toolbar" onSubmit={submit}>
+      <ErrorBox error={error} />
+      {fields.map(([kind, title]) => <label key={kind}>
+        {title}
+        <select name={kind}>
+          <option value="">Todos</option>
+          {data?.rows.filter(row => row.kind === kind).map(row =>
+            <option key={row.value} value={row.value}>{row.label}</option>
+          )}
         </select>
-      </label>
+      </label>)}
       <label>
         de
         <input type="date" name="from" />
@@ -38,6 +48,7 @@ export const Filters = ({ onChange }: { onChange: (filters: CategoryFilters) => 
         até
         <input type="date" name="to" />
       </label>
+      <button type="submit">Aplicar filtros</button>
     </form>
   );
 };
