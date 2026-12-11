@@ -117,3 +117,25 @@ export const compareCategoryMap = async () => {
     ),
   };
 };
+
+// The draft replaces the live map pair by pair. It must cover every live pair, or a raw label
+// would keep a mapping from the old list.
+export const publishCategoryMap = async () => {
+  const { CategoriesRepository } = inject.provide("CategoriesRepository");
+  const [live, drafts] = await Promise.all([
+    CategoriesRepository.listMappings(),
+    CategoriesRepository.listDrafts(),
+  ]);
+
+  const toKey = ({ rawSegment, rawCategory }: CategoryMapping) =>
+    `${rawSegment}|${rawCategory}`;
+  const draftKeys = new Set(drafts.map(toKey));
+  const uncovered = live.map(toKey).filter((key) => !draftKeys.has(key));
+
+  if (uncovered.length)
+    throw new Error(`draft does not cover live pairs: ${uncovered.join(", ")}`);
+
+  for (const draft of drafts) await CategoriesRepository.saveMapping(draft);
+
+  return { published: drafts.length };
+};

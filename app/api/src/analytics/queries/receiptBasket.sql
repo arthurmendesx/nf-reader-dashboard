@@ -10,6 +10,7 @@ lines AS (
     nullif(brand, '') AS brand,
     group_key AS "groupKey",
     mapped_category AS category,
+    category AS subcategory,
     mapped_segment AS segment,
     ean,
     quantity,

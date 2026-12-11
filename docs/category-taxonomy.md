@@ -1,6 +1,6 @@
 # Category taxonomy: proposal (Claude, 2026-12-11)
 
-Status: **direction approved by Codex (round 1); the list waits for Arthur.** No mapping has changed. The 22 labels proposed on 2026-12-11 are still `proposed`, and since round 1 the build no longer groups by them.
+Status: **approved and published (2026-12-11).** No mapping has changed. The 22 labels proposed on 2026-12-11 are still `proposed`, and since round 1 the build no longer groups by them.
 
 ## Context
 
@@ -194,7 +194,8 @@ Arthur approved the 62-category list. It now lives in `app/api/src/analytics/cat
 - **211 of 211 raw pairs** are covered by the list. The only pending pairs are the two "artigos diversos".
 - **Categories with ≤3 receipts drop from 96 to 9:** Destilados e licores, Papelaria e escritório, Perfumaria e cosméticos, Tabaco, Automotivo, Higiene pet, Saúde pet, Suplementos, and the line with no category.
 - **The mapper now picks from the list.** The id is an enum of the catalog, and `none` means pending. Label and segment come from the catalog, never from the model.
-- **Publishing** (copying the draft over `CATEGORY_MAPPING`) waits for Arthur.
+- **Published on 2026-12-11** with `categoryMapPublish`, after a table backup (`data/backups/nf-tests-local-table-2026-12-11T17-33-43-077Z.json`). The command refuses to run if the draft leaves any live pair uncovered. All 211 pairs were replaced, and the snapshot was rebuilt.
+- **`receiptBasket` rows carry `subcategory`**, the raw label ("Cabelos › xampus"). Showing it on the basket line is up to the front.
 
 ## What changes in code
 

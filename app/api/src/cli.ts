@@ -9,6 +9,7 @@ import { buildAnalytics } from "./analytics/build.js";
 import {
   compareCategoryMap,
   draftCategoryMap,
+  publishCategoryMap,
 } from "./analytics/categoryDraft.js";
 import { backupTable, restoreTable } from "./backup/table.js";
 import { mockPanel } from "./panel/mockPanel.js";
@@ -52,6 +53,7 @@ const USAGE = `Usage:
   pnpm pipeline categoryMapApprove  # after review: proposed -> approved
   pnpm pipeline categoryMapDraft  # every raw pair against the approved catalog -> draft map
   pnpm pipeline categoryMapCompare  # current vs draft snapshot: totals, pending, categories
+  pnpm pipeline categoryMapPublish  # the draft replaces the live map (back up first)
   pnpm pipeline tableBackup  # every DynamoDB item -> data/backups/<table>-<time>.json
   pnpm pipeline tableRestore --file <backup>  # puts the items back (never deletes)
   pnpm pipeline mockPanel [--dryRun]  # mock profiles for the receipt volume; legacy owners -> mock panelists`;
@@ -216,6 +218,8 @@ const main = async () => {
     console.log(await draftCategoryMap());
   else if (command === "categoryMapCompare")
     console.log(JSON.stringify(await compareCategoryMap(), null, 2));
+  else if (command === "categoryMapPublish")
+    console.log(await publishCategoryMap());
   else if (command === "tableBackup") console.log(await backupTable());
   else if (command === "tableRestore") {
     if (!values.file) throw new Error("tableRestore needs --file");

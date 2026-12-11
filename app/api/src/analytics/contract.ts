@@ -237,6 +237,8 @@ export const QUERY_CONTRACT = {
           brand: z.string().nullable(),
           groupKey,
           category: z.string().nullable(),
+          // The classifier's own label inside the category ("Cabelos" › "xampus").
+          subcategory: z.string().nullable(),
           segment: z.string().nullable(),
           ean: z.string().nullable(),
           quantity: z.number().nullable(),
