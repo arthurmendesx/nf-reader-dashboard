@@ -251,7 +251,16 @@ export const writeSnapshot = async (file: string, rows: SnapshotRows) => {
   instance.closeSync();
 };
 
-export const buildAnalytics = async () => {
+type BuildParams = {
+  // "draft" builds with the category map under review, to compare it with the current one.
+  map?: "current" | "draft";
+  file?: string;
+};
+
+export const buildAnalytics = async ({
+  map = "current",
+  file = paths.analyticsDb,
+}: BuildParams = {}) => {
   const {
     InvoicesRepository,
     ProductsRepository,
@@ -271,7 +280,9 @@ export const buildAnalytics = async () => {
       InvoicesRepository.listInvoices(),
       ProductsRepository.listProducts(),
       CompaniesRepository.listCompanies(),
-      CategoriesRepository.listMappings(),
+      map === "draft"
+        ? CategoriesRepository.listDrafts()
+        : CategoriesRepository.listMappings(),
       PanelProfileProvider.listProfiles(),
     ],
   );
@@ -380,14 +391,14 @@ export const buildAnalytics = async () => {
       `analyticsBuild aborted: ${missingRaw.length} receipt(s) without raw data: ${missingRaw.join(", ")}`,
     );
 
-  const tempDb = `${paths.analyticsDb}.tmp`;
+  const tempDb = `${file}.tmp`;
 
   await writeSnapshot(tempDb, rows);
 
-  await rename(tempDb, paths.analyticsDb);
+  await rename(tempDb, file);
 
   return {
-    file: paths.analyticsDb,
+    file,
     receipts: rows.receipt.length,
     withCity: rows.receipt.filter(({ store_city }) => store_city).length,
     cityMismatch: rows.receipt.filter(

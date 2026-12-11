@@ -177,6 +177,25 @@ Sample items: "SH HEAD SHOULDERS MEN OLD SPICE 400ML", "PRANCHA MULTI BIVOLT ROS
 3. **The subcategory is shown on the product line in the basket** (`receiptBasket` rows: "Cabelos › Xampus"), **not in `evidence`**. `evidence` has one row per receipt, which may hold several subcategories. Category → brand stays the main path, with no third drill step in v1.
 4. **The mapper validates `categoryId` against the approved list** instead of the current slug regex, which rejects camelCase ids such as `carnesEPeixes`.
 
+## Draft built (2026-12-11)
+
+Arthur approved the 62-category list. It now lives in `app/api/src/analytics/categoryCatalog.ts`.
+- `pnpm pipeline categoryMapDraft` writes every raw pair into a separate `CATEGORY_MAPPING_DRAFT` entity, which the build never reads. The current map is untouched.
+- `pnpm pipeline categoryMapCompare` builds both snapshots side by side.
+
+| Check | Current map | Draft |
+|---|---|---|
+| Receipts | 379 | 379 |
+| Lines | 4,148 | 4,148 |
+| Spend | R$ 67,697.94 | R$ 67,697.94 |
+| Lines inside some category | 4,148 | 4,148 |
+| Categories in the ranking | 200 | 65 (62 + 2 × "artigos diversos" + 1 line with no category) |
+
+- **211 of 211 raw pairs** are covered by the list. The only pending pairs are the two "artigos diversos".
+- **Categories with ≤3 receipts drop from 96 to 9:** Destilados e licores, Papelaria e escritório, Perfumaria e cosméticos, Tabaco, Automotivo, Higiene pet, Saúde pet, Suplementos, and the line with no category.
+- **The mapper now picks from the list.** The id is an enum of the catalog, and `none` means pending. Label and segment come from the catalog, never from the model.
+- **Publishing** (copying the draft over `CATEGORY_MAPPING`) waits for Arthur.
+
 ## What changes in code
 
 1. **The closed list becomes data**, for example `CATEGORY` items or a versioned file next to the mapper: `id`, label, segment, and a short description the mapper reads.

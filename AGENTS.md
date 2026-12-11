@@ -480,7 +480,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 - **Category map:**
   - `categoryMapPropose` now matches the model's answer to the exact raw pair even when the model adds stray spaces (`" chaleiras"`). Before, it rejected the whole proposal.
   - 22 new pairs were proposed (21 new ids, plus `casa|calçados` → the existing `outros:calcados`). They wait for Arthur's review.
-- **Category grain (Arthur, 2026-12-11):** too many categories with a single receipt. Proposal in [docs/category-taxonomy.md](docs/category-taxonomy.md): three levels (segment → a closed list of ~61 categories → the raw label as subcategory). It waits for Arthur's and Codex's review, and the 22 proposed labels stay unapproved until then.
+- **Category grain (Arthur, 2026-12-11):** too many categories with a single receipt. Proposal in [docs/category-taxonomy.md](docs/category-taxonomy.md): three levels (segment → a closed list of ~61 categories → the raw label as subcategory). Approved; the draft map is built (`categoryMapDraft`, `categoryMapCompare`) and matches the current totals. Publishing it waits for Arthur.
 - **Next:**
   1. a new token, then the remaining keys;
   2. `importAiReceipts`;
