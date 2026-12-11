@@ -171,9 +171,19 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
 
 **Open for Arthur:**
 - *(Resolved 2026-12-10)* Real panel IDs are numeric, 5–8 digits; the type stays `number`.
-- **Residence vs store.** Is the 90% same-UF / 10% out-of-state rule realistic enough, or should mock residence be fully independent of the store, as Codex proposed?
+- *(Resolved 2026-12-11)* Residence: 90% same UF as the store, 10% a trip to another UF (Arthur).
 
-### 4.4.2 Analytics contract (Claude, 2026-12-10 · draft for Arthur's approval)
+**Implemented (2026-12-11):**
+- `PANELIST_PROFILE` entity: partition `PANELIST#<id>`, range `#PROFILE`. It is read through `PanelProfileProvider` (`providers/panelProfile/`).
+- `src/panel/`:
+  - `toMockProfile` gives a deterministic profile per ID.
+  - `assignMockOwners` applies the rule above, with least-loaded and hash tiebreaks.
+  - `mockPanel` adds missing profiles (about 7 receipts per panelist per UF) and moves every receipt owned by 1001–1005 to a mock owner. It updates the `INVOICE` owner, re-creates the items, then the submissions.
+- `pnpm pipeline mockPanel --dryRun` on the current 231 receipts: 42 profiles, 24 trips.
+- **Not run for real yet.** It runs once, after the 11 Dec batch is imported and after a table backup.
+- **Still open:** the round-robin over 1001–1005 in `seed/purchasedItems.ts` and `triage/importAiReceipts.ts` stays as the "unassigned" marker; `mockPanel` reassigns it.
+
+### 4.4.2 Analytics contract (Claude · approved by Arthur 2026-12-11 · implemented)
 
 **Source of truth: [`app/api/src/analytics/contract.ts`](app/api/src/analytics/contract.ts).** It holds zod schemas for each query's params **and** its response.
 - The API validates params with it, and a test checks every SQL result against the response schema on the snapshot. If the SQL drifts, the test breaks before the front does.
@@ -198,14 +208,18 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
 - `categoryBrands` returns the brands inside one `groupKey`, each with the category's counts (F) next to it. Reach adds up to more than 100%.
 - `byUf` always returns all 27 UFs. `geography` is `store` or `residence`. `eligible = 0` means no base (hatched), which is different from 0%.
 - `evidence` lists the receipts behind any number above, with the same selection and focus, `matchedLines`, the source and AI confidence, the owner's profile, and pagination. Internal use only.
-- `receiptBasket` returns one whole receipt with `isMatch` per line.
+- `receiptBasket` returns one whole receipt with `isMatch` per line, plus a `receipt` header (store, date, source, total paid, owner, profile; `null` for an unknown key). The header was added during implementation because the basket needs it.
 - `brief` gives `matching` (receipts and buyers) over the base, plus the rule, the period and the counts.
-- `sample` and `explorerSearch` keep their current shapes until the Explorer migrates.
+- `sample`, `explorerOptions` and `explorerSearch` are legacy (`{ rows }` with snake_case rows) until the Explorer search migrates.
 
-**Implementation notes:**
-- `toBindings` binds strings only today. It must accept booleans and numbers (`excludeAi`, `limit`, `offset`).
-- The build always creates a `panelist` table, empty until `panel-seed` runs. An audience filter then returns an honest 0 with `profiles.withProfile = 0`; it never ignores the filter.
-- A `snapshot` table holds `buildId` and `builtAt`.
+**How it is implemented (2026-12-11, for Codex):**
+- **Route:** `POST /analytics/query { queryId, params }` answers `{ queryId, ms, ...response }`. Errors are `400 unknownQuery`, `400 invalidParameters`, `503 analyticsNotBuilt`.
+- **Front client:** `ask(queryId, params)` in `app/dashboard/src/analytics.ts` is typed by the contract (`QueryParams<Id>` → `QueryResponse<Id>`). `query<T>()` stays for the legacy ids. The Categories tab and the Explorer basket already use `ask`.
+- **Each SQL file** (`queries/<queryId>.sql`) returns one row holding that query's own top-level fields. The runner adds `snapshot` (`snapshot.sql`) and `base` (`base.sql`, the same selection) the same way for every query.
+- **Build macros** keep the selection in one place: `selected_receipts(...)` is R with the owner's profile, and `in_focus(...)` is the focus predicate. `v_line.group_key` is the drill key.
+- **Tables:** `panelist` (from `PanelProfileProvider`), `uf` (27 UFs with their region) and `snapshot`.
+- **`test/analyticsContract.test.ts`** checks every answer against its schema, and checks that one focus gives the same receipts in `categories`, `categoryBrands`, `byUf`, `evidence` and `brief`.
+- **Brand focus:** pass the `value` from `filterOptions` (the normalized brand); the `label` is for display.
 
 ### 4.5 Display rules (every visual)
 
