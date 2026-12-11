@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 // Loads on mount and whenever `deps` change; `refreshMs` re-reads only while `shouldPoll` says so.
 // Only the latest request may write: an older answer that arrives late is dropped, so the
-// screen never shows the result of a filter or page the user already left.
+// screen never shows the result of a filter or page the user already left. A dropped poll
+// still schedules the next one: the request that replaced it (a manual refresh) does not.
 export const useDb = <T>(
   load: () => Promise<T>,
   deps: unknown[],
@@ -23,15 +24,15 @@ export const useDb = <T>(
     return loadRef
       .current()
       .then((value) => {
-        if (!isLatest()) return null;
+        if (!isLatest()) return { value: null, isStale: true };
 
         setData(value);
         setError(null);
-        return value;
+        return { value, isStale: false };
       })
       .catch((reason) => {
         if (isLatest()) setError(reason);
-        return null;
+        return { value: null, isStale: !isLatest() };
       })
       .finally(() => {
         if (isLatest()) setIsLoading(false);
@@ -45,10 +46,10 @@ export const useDb = <T>(
     setIsLoading(true);
 
     const tick = async () => {
-      const value = await reload();
+      const { value, isStale } = await reload();
+      const shouldContinue = isStale || (value !== null && shouldPoll?.(value));
 
-      if (isActive && refreshMs && value !== null && shouldPoll?.(value))
-        timer = setTimeout(tick, refreshMs);
+      if (isActive && refreshMs && shouldContinue) timer = setTimeout(tick, refreshMs);
     };
 
     tick();

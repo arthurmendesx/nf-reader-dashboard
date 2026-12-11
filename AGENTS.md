@@ -486,6 +486,10 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
     - during a slow page turn, the indicator kept "1–100" and the rows took no clicks.
     - The pages equal slices of the full ordering at offsets 0, 100 and 300.
   - The dashboard has no test runner, so the race is covered by that browser check, not by a unit test.
+- **Codex review of `174397c`, fixed:**
+  - **Polling survives a manual refresh.** When "atualizar" replaced an automatic read that was still in flight, the dropped read stopped scheduling the next one, so Envios stopped polling. A dropped read now schedules the next one anyway.
+    - Checked in the browser: an automatic read was held 3 s while "atualizar" ran, and reads kept coming every 3 s afterwards.
+  - **Keyboard during a page load.** The bucket cards and the pager buttons are `disabled` while loading, since `pointer-events: none` stops only the mouse. Checked: a second activation during the load sent no request.
 
 ### 2026-12-11 · Explorer and populated snapshot validation
 

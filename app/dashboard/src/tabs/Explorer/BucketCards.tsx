@@ -11,10 +11,12 @@ type BucketTotals = QueryResponse<"searchLines">["buckets"];
 export const BucketCards = ({
   buckets,
   selected,
+  isDisabled,
   onSelect,
 }: {
   buckets: BucketTotals;
   selected: Bucket | null;
+  isDisabled: boolean;
   onSelect: (bucket: Bucket | null) => void;
 }) => {
   if (!buckets.length) return <p className="muted">Nenhuma linha encontrada.</p>;
@@ -28,6 +30,7 @@ export const BucketCards = ({
           <button
             key={bucket}
             className={`bucket-card ${selected === bucket ? "selected" : ""}`}
+            disabled={isDisabled}
             onClick={() => onSelect(selected === bucket ? null : bucket)}
           >
             <span className={`badge ${className}`}>{label}</span>

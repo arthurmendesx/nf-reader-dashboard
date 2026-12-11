@@ -3,11 +3,13 @@ export const Pager = ({
   offset,
   pageSize,
   total,
+  isDisabled,
   onChange,
 }: {
   offset: number;
   pageSize: number;
   total: number;
+  isDisabled: boolean;
   onChange: (offset: number) => void;
 }) => {
   if (total <= pageSize) return null;
@@ -16,13 +18,13 @@ export const Pager = ({
 
   return (
     <nav className="toolbar" aria-label="Páginas de linhas">
-      <button disabled={offset === 0} onClick={() => onChange(offset - pageSize)}>
+      <button disabled={isDisabled || offset === 0} onClick={() => onChange(offset - pageSize)}>
         ← Anteriores
       </button>
       <span className="muted">
         Linhas {offset + 1}–{last} de {total}
       </span>
-      <button disabled={last >= total} onClick={() => onChange(offset + pageSize)}>
+      <button disabled={isDisabled || last >= total} onClick={() => onChange(offset + pageSize)}>
         Próximas →
       </button>
     </nav>

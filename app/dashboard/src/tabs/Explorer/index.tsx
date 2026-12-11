@@ -56,13 +56,14 @@ export const ExplorerTab = () => {
       {isLoading && <p role="status" className="muted">Carregando…</p>}
 
       {/* The previous answer stays on screen while a page loads, so the view keeps its place,
-          but dimmed and closed to clicks until the new one arrives. */}
+          but dimmed and closed to clicks and keys until the new one arrives. */}
       {data && (
         <div className={isLoading ? "stack is-loading" : "stack"} aria-busy={isLoading}>
           <p className="muted">Notas no recorte: {data.base.receipts} · Com itens correspondentes: {data.matchedReceipts}{excludedReceiptsLabel(data.base.noItemsExcluded)}</p>
           <BucketCards
             buckets={data.buckets}
             selected={data.shown.bucket ?? null}
+            isDisabled={isLoading}
             onSelect={selectBucket}
           />
           <p className="muted">Clique numa linha para ver a nota inteira.</p>
@@ -75,6 +76,7 @@ export const ExplorerTab = () => {
                 offset={data.shown.offset}
                 pageSize={PAGE_SIZE}
                 total={data.picked.lines}
+                isDisabled={isLoading}
                 onChange={turnPage}
               />
             </section>
