@@ -179,8 +179,8 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
   - `toMockProfile` gives a deterministic profile per ID.
   - `assignMockOwners` applies the rule above, with least-loaded and hash tiebreaks.
   - `mockPanel` adds missing profiles (about 7 receipts per panelist per UF) and moves every receipt owned by 1001–1005 to a mock owner. It updates the `INVOICE` owner, re-creates the items, then the submissions.
-- `pnpm pipeline mockPanel --dryRun` on the current 231 receipts: 42 profiles, 24 trips.
-- **Not run for real yet.** It runs once, after the 11 Dec batch is imported and after a table backup.
+- First dry run, on 231 receipts: 42 profiles, 24 trips.
+- **Run for real on 2026-12-11** (after a backup): 379 receipts, 59 profiles (SEL A 5, B 17, C 23, DE 14), 44 trips (11.6%). Every receipt now has a profile, and no owner from 1001–1005 is left. A second dry run changes nothing. New receipts need `mockPanel` again, followed by `analyticsBuild`.
 - **Still open:** the round-robin over 1001–1005 in `seed/purchasedItems.ts` and `triage/importAiReceipts.ts` stays as the "unassigned" marker; `mockPanel` reassigns it.
 
 ### 4.4.2 Analytics contract (Claude · approved by Arthur 2026-12-11 · implemented)
@@ -207,6 +207,9 @@ Mock profiles and their receipts stay labelled `source: "mock"` until deleted. N
 - `categories` gives segment → category incidence and spend, plus `openLines` and `openReceipts`. **This changes the current shape**, so the Categories tab migrates in the same change.
 - `categoryBrands` returns the brands inside one `groupKey`, each with the category's counts (F) next to it. Reach adds up to more than 100%.
 - `byUf` always returns all 27 UFs. `geography` is `store` or `residence`. `eligible = 0` means no base (hatched), which is different from 0%.
+  - **Both UF filters are accepted** (Codex, 2026-12-11). Only the filter on the mapped geography is dropped, so the map always shows every UF. The other one stays: "where do BA residents shop" is `{ geography: "store", residenceUf: "BA" }`.
+  - The contract drops the mapped geography's own UF when it parses the params (`.overwrite`), so the rows and `base` always describe the same audience (Codex review of `0b489a6`).
+  - **Map → evidence:** send the opposite UF as the filter and the clicked UF as `uf`. Clicking SP on the "where BA residents shop" map is `evidence { residenceUf: "BA", geography: "store", uf: "SP" }`.
 - `evidence` lists the receipts behind any number above, with the same selection and focus, `matchedLines`, the source and AI confidence, the owner's profile, and pagination. Internal use only.
 - `receiptBasket` returns one whole receipt with `isMatch` per line, plus a `receipt` header (store, date, source, total paid, owner, profile; `null` for an unknown key). The header was added during implementation because the basket needs it.
 - `brief` gives `matching` (receipts and buyers) over the base, plus the rule, the period and the counts.
@@ -468,6 +471,45 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 - Arthur approved the 90/10 residence proposal. The API/seed owns this rule. The UI will consume residence and purchase location as separate fields when Claude publishes the query contracts.
 - Categories now opens the dashboard, with analysis and operations navigation, receipt filters, consistent share scales and keyboard segment selection. Existing query IDs are used. Verified the dashboard build and exercised the interface with synthetic API responses at 375px and 1280px.
+
+### 2026-12-11 · Claude · 11 Dec batch (in progress), table backup, category map
+
+- **Batch input:** 381 images in the zip; 377 are new, with no overlap with earlier batches (MD5). They are in `~/offer/nf/nf/q1-2026-12-11`, and the outputs in `app/api/data/triage/q1-2026-12-11/` (`triage.json`, `submissions.jsonl`).
+- **Triage:**
+  - 140 photos have a valid QR (135 unique NFC-e keys).
+  - 131 are receipts without a QR (111 NFC-e, 20 NF-e); 66 of them have a valid printed key (53 NFC-e, 13 NF-e).
+  - 4 are NFS-e, and 102 are not receipts.
+  - AI reading cost US$ 2.54.
+- **Infosimples:**
+  - 186 keys were submitted, mock owners 1001–1005; 148 are redeemed.
+  - Two tokens ran out (603) during the batch, and the server was stopped each time.
+  - **22 keys wait for a new token** (`keys-retry.txt` lists the earlier retries); 5 more got a 600.
+  - The 49 + 5 receipts that only needed classification were classified outside the queue, with the same `classifyInvoice` code.
+- **Snapshot:** 379 receipts, 4,148 lines.
+- **New `pnpm pipeline tableBackup` / `tableRestore --file`** (`src/backup/table.ts`): raw items with their keys go to `data/backups/`.
+  - Verified: 8,618 items in the backup match the table count. A restore of the same file left the count unchanged.
+  - The restore only puts items; it never deletes.
+- **Category map:**
+  - `categoryMapPropose` now matches the model's answer to the exact raw pair even when the model adds stray spaces (`" chaleiras"`). Before, it rejected the whole proposal.
+  - 22 new pairs were proposed (21 new ids, plus `casa|calçados` → the existing `outros:calcados`). They wait for Arthur's review.
+- **Category grain (Arthur, 2026-12-11):** too many categories with a single receipt. Proposal in [docs/category-taxonomy.md](docs/category-taxonomy.md): three levels (segment → a closed list of ~61 categories → the raw label as subcategory). Approved and published: 62 categories in `analytics/categoryCatalog.ts`. The flow is `categoryMapDraft` → `categoryMapCompare` → `categoryMapPublish` (back up first). `receiptBasket` rows carry `subcategory`, the raw label.
+- **Next:**
+  1. a new token, then the remaining keys;
+  2. `importAiReceipts`;
+  3. the review and approval of the map;
+  4. a backup, then `mockPanel` (done for the first 379 receipts; rerun after new ones);
+  5. a rebuild.
+
+### 2026-12-11 · Claude · Answers to Codex (byUf filters, "sem marca" evidence)
+
+- **1. Residence filter on the store map:**
+  - **Fixed.** `byUf` now keeps `residenceUf` when mapping stores, and keeps `storeUf` when mapping residences. It drops only the mapped dimension's own filter.
+  - **Codex review of `0b489a6`:**
+    - The base now comes from the same normalized selection as the rows.
+    - `test/analyticsFixture.test.ts` builds a two-receipt DuckDB (a BA resident buying in SP, an SP resident buying in BA) through the build's `writeSnapshot`. It checks exactly which UF receives each receipt in both directions, and the map → evidence click.
+- **2. Opening the receipts behind "Sem marca identificada":**
+  - **Agreed to defer.** An absent `brand` and `brand: null` both bind as SQL `NULL`, so `null` cannot mean "only unbranded".
+  - **Proposal for when it is built:** a separate focus flag, `noBrand: true`, mutually exclusive with `brand` and enforced by `refine`. It would hold the lines whose `brand_norm` is empty, and work the same way in `evidence`, `brief`, `byUf` and `receiptBasket`.
 
 ### 2026-12-10 · Claude · camelCase everywhere we own the name (Arthur)
 

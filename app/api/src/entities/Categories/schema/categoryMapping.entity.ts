@@ -22,11 +22,23 @@ export interface CategoryMapping {
   reason: string | null;
 }
 
-export type CategoryMappingKey = Pick<CategoryMapping, "rawSegment" | "rawCategory">;
+export type CategoryMappingKey = Pick<
+  CategoryMapping,
+  "rawSegment" | "rawCategory"
+>;
 
 export const eCategoryMapping = schema.createEntity<CategoryMapping>().as({
   type: "CATEGORY_MAPPING",
 
   getPartitionKey: ["CATEGORY_MAPPING", ".rawSegment", ".rawCategory"],
   getRangeKey: ["#DATA"],
+});
+
+// The next map, built and compared before it replaces the current one. Same shape and
+// partition; a different range key and type, so the build never reads it by accident.
+export const eCategoryMappingDraft = schema.createEntity<CategoryMapping>().as({
+  type: "CATEGORY_MAPPING_DRAFT",
+
+  getPartitionKey: ["CATEGORY_MAPPING", ".rawSegment", ".rawCategory"],
+  getRangeKey: ["#DRAFT"],
 });

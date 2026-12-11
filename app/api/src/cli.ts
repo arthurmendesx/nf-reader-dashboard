@@ -6,6 +6,12 @@ import { z } from "zod";
 
 import { paths } from "./config.js";
 import { buildAnalytics } from "./analytics/build.js";
+import {
+  compareCategoryMap,
+  draftCategoryMap,
+  publishCategoryMap,
+} from "./analytics/categoryDraft.js";
+import { backupTable, restoreTable } from "./backup/table.js";
 import { mockPanel } from "./panel/mockPanel.js";
 import {
   approveCategoryMap,
@@ -45,6 +51,11 @@ const USAGE = `Usage:
   pnpm pipeline categoryMapPropose  # LLM maps raw labels not mapped yet -> CATEGORY_MAPPING (proposed)
   pnpm pipeline categoryMapSet --segment <raw> --category <raw> --to <categoryId>  # review correction
   pnpm pipeline categoryMapApprove  # after review: proposed -> approved
+  pnpm pipeline categoryMapDraft  # every raw pair against the approved catalog -> draft map
+  pnpm pipeline categoryMapCompare  # current vs draft snapshot: totals, pending, categories
+  pnpm pipeline categoryMapPublish  # the draft replaces the live map (back up first)
+  pnpm pipeline tableBackup  # every DynamoDB item -> data/backups/<table>-<time>.json
+  pnpm pipeline tableRestore --file <backup>  # puts the items back (never deletes)
   pnpm pipeline mockPanel [--dryRun]  # mock profiles for the receipt volume; legacy owners -> mock panelists`;
 
 const { positionals, values } = parseArgs({
@@ -70,6 +81,7 @@ const { positionals, values } = parseArgs({
     topK: { type: "string" },
 
     dir: { type: "string" },
+    file: { type: "string" },
     out: { type: "string" },
 
     segment: { type: "string" },
@@ -202,7 +214,18 @@ const main = async () => {
     console.log(await proposeCategoryMap());
   else if (command === "categoryMapApprove")
     console.log(await approveCategoryMap());
-  else if (command === "mockPanel")
+  else if (command === "categoryMapDraft")
+    console.log(await draftCategoryMap());
+  else if (command === "categoryMapCompare")
+    console.log(JSON.stringify(await compareCategoryMap(), null, 2));
+  else if (command === "categoryMapPublish")
+    console.log(await publishCategoryMap());
+  else if (command === "tableBackup") console.log(await backupTable());
+  else if (command === "tableRestore") {
+    if (!values.file) throw new Error("tableRestore needs --file");
+
+    console.log(await restoreTable(values.file));
+  } else if (command === "mockPanel")
     console.log(await mockPanel({ dryRun: values.dryRun }));
   else if (command === "categoryMapSet") {
     if (!values.segment || !values.category || !values.to)

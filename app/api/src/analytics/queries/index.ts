@@ -101,8 +101,12 @@ const runContractQuery = async (
 };
 
 // A read-only connection per call: the build can swap the file between two queries.
-export const runQuery = async (queryId: QueryId, values: Values) => {
-  const instance = await DuckDBInstance.create(paths.analyticsDb, {
+export const runQuery = async (
+  queryId: QueryId,
+  values: Values,
+  file = paths.analyticsDb,
+) => {
+  const instance = await DuckDBInstance.create(file, {
     access_mode: "READ_ONLY",
   });
 

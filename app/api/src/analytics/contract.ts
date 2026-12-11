@@ -172,14 +172,22 @@ export const QUERY_CONTRACT = {
     }),
   },
 
-  // All 27 UFs, always. `eligible` = 0 means no base (hatched), not 0%.
+  // All 27 UFs, always. `eligible` = 0 means no base (hatched), not 0%. The mapped
+  // geography's own UF filter is dropped here, at parse time, so the rows and the base describe
+  // the same audience; the other UF stays (residents of BA mapped by store keep residenceUf).
   byUf: {
     params: selection
-      .omit({ storeUf: true, residenceUf: true })
       .extend({ ...focus.shape, geography })
       .refine(({ groupKey, brand }) => groupKey || brand, {
         message: "focusRequired",
-      }),
+      })
+      .overwrite(({ geography, ...params }) => ({
+        ...params,
+        geography,
+        ...(geography === "store"
+          ? { storeUf: undefined }
+          : { residenceUf: undefined }),
+      })),
     response: envelope(
       z.object({
         uf,
@@ -229,6 +237,8 @@ export const QUERY_CONTRACT = {
           brand: z.string().nullable(),
           groupKey,
           category: z.string().nullable(),
+          // The classifier's own label inside the category ("Cabelos" › "xampus").
+          subcategory: z.string().nullable(),
           segment: z.string().nullable(),
           ean: z.string().nullable(),
           quantity: z.number().nullable(),

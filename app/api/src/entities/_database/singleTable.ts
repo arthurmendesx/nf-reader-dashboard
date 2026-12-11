@@ -20,7 +20,8 @@ const localStack = dynamo.endpoint && {
   credentials: { accessKeyId: "test", secretAccessKey: "test" },
 };
 
-const documentClient = DynamoDBDocumentClient.from(
+// Exported for the table backup, which reads and writes raw items with their keys.
+export const documentClient = DynamoDBDocumentClient.from(
   new DynamoDBClient({ region: "us-east-1", ...localStack }),
   { marshallOptions: { removeUndefinedValues: true } },
 );
