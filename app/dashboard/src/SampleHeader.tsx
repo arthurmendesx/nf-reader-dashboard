@@ -18,7 +18,7 @@ export const SampleHeader = () => {
     [sample.ai_receipts, "lidas por IA"],
     [sample.lines, "linhas de item"],
     [sample.stores, "lojas"],
-    [sample.states, "UFs"],
+    [sample.states, "UFs de compra"],
     [sample.panelists, "painelistas (simulado)"],
     [`${sample.pct_with_brand}%`, "com marca"],
     [`${sample.pct_with_ean}%`, "com EAN"],

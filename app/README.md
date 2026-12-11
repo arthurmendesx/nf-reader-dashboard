@@ -30,8 +30,8 @@ pnpm pipeline serve                   # HTTP :3333 + poller da fila
 Dashboard de análise (lê um DuckDB derivado do Dynamo + `data/raw`; rode o build de novo depois de novas notas):
 
 ```bash
-cd ~/offer/nf-camera/app/api && pnpm pipeline companies-backfill   # COMPANY (cidade, CNAE) das lojas novas; as conhecidas são puladas
-cd ~/offer/nf-camera/app/api && pnpm pipeline analytics-build
+cd ~/offer/nf-camera/app/api && pnpm pipeline companiesBackfill   # COMPANY (cidade, CNAE) das lojas novas; as conhecidas são puladas
+cd ~/offer/nf-camera/app/api && pnpm pipeline analyticsBuild
 cd ~/offer/nf-camera/app/dashboard && pnpm dev   # http://localhost:5174, aba Explorador
 ```
 
@@ -65,10 +65,10 @@ Todo estado em arquivo mora em **`app/api/data/`** (fora do git: contém respost
 | `raw/<chave>.json` | resposta **paga** da Infosimples, uma por nota (sem dados do consumidor) | escrita pela `FETCH_INVOICE`; lida pelo replay antes de pagar de novo |
 | `queried_keys.jsonl` | log de toda consulta à Infosimples (código, cobrança, preço) | controle de custo |
 | `rag/vectors.jsonl` | embeddings do catálogo | RAG (`vectorStore`) |
-| `rag/ground_truth.json` | gabarito de marca/categoria | `pnpm pipeline rag-eval` |
-| `rag/last_run.json` | resultado da última avaliação | `rag-eval` |
+| `rag/ground_truth.json` | gabarito de marca/categoria | `pnpm pipeline ragEval` |
+| `rag/last_run.json` | resultado da última avaliação | `ragEval` |
 | `cache/brasilapi.json` | cache de CNPJ da BrasilAPI | `CHECK_COMPANY` |
-| `invoices.json` | notas normalizadas do estudo em lote (CLI antigo) | `seed-items`, `export` |
+| `invoices.json` | notas normalizadas do estudo em lote (CLI antigo) | `seedItems`, `export` |
 
 O DynamoDB (LocalStack) guarda o resto: `SUBMISSION`, `INVOICE`, `PURCHASED_ITEM`, `PRODUCT`. Fontes de entrada que **não** são estado: fotos do estudo (`IMAGES_DIR`) e o importador legado (`paths.legacy`).
 
@@ -168,7 +168,7 @@ Detalhes:
 - O prompt trata os vizinhos como **evidência, não resposta**: o modelo precisa conferir se marca e tipo batem.
 - Os vetores ficam num **arquivo** (`api/data/rag/vectors.jsonl`). Isso não serve para produção (seção 7).
 - O arquivo sobrevive ao restart do LocalStack e a tabela não. Depois de reiniciar, vizinhos cujo produto sumiu são pulados, e por isso aparece "2 neighbours" em vez de 5.
-- A avaliação (`pnpm pipeline rag-eval`) mede marca e categoria contra o gabarito, mas **não mede segmento** (o gabarito não tem essa coluna).
+- A avaliação (`pnpm pipeline ragEval`) mede marca e categoria contra o gabarito, mas **não mede segmento** (o gabarito não tem essa coluna).
 
 ---
 
@@ -184,7 +184,7 @@ nf-camera/app/
     data/                ⚠️ estado em arquivo, fora do git (seção 2.1)
     src/
       config.ts          caminhos, endpoints, modelos, limiares do RAG
-      cli.ts             pnpm pipeline <comando> (serve, rag-*, seed-items, run...)
+      cli.ts             pnpm pipeline <comando> (serve, rag-*, seedItems, run...)
       entities/          domínio, padrão flash-survey: schema/ + repositories/ + utils/ + index.ts
         _database/       SingleTable + índices
         Submissions/     envio do painelista e o passo em que está

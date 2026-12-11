@@ -15,7 +15,7 @@ export const listInvoiceItems: HttpRoute = {
 
     const invoice = await InvoicesRepository.getInvoice(params.accessKey);
 
-    if (!invoice) return { status: 404, body: { error: "not_found" } };
+    if (!invoice) return { status: 404, body: { error: "notFound" } };
 
     return {
       status: 200,

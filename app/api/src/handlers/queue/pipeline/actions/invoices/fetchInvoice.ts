@@ -6,7 +6,10 @@ import {
   UNIFIED_FALLBACK_CODES,
   stripConsumerData,
 } from "../../../../../providers/infosimples/index.js";
-import { normalizeInvoice } from "../../../../../steps/normalize.js";
+import {
+  isEmptyAnswer,
+  normalizeInvoice,
+} from "../../../../../steps/normalize.js";
 import { route } from "../../../../../steps/routing.js";
 import { createQueriedKeys } from "../../../../../store/queriedKeys.js";
 
@@ -50,7 +53,8 @@ export class FetchInvoice extends AsyncHandler({
       accessKey,
     );
 
-    const price = response.header?.price == null ? null : Number(response.header.price);
+    const price =
+      response.header?.price == null ? null : Number(response.header.price);
 
     console.error(
       `INFOSIMPLES ${accessKey} ${service} -> ${response.code} ${response.code_message ?? ""}`,
@@ -68,7 +72,7 @@ export class FetchInvoice extends AsyncHandler({
       timestamp: new Date().toISOString(),
     });
 
-    if (isBilled(response))
+    if (isBilled(response) && !isEmptyAnswer(response))
       await this.InfosimplesReplayProvider.save(
         accessKey,
         stripConsumerData(response).cleaned,
@@ -87,10 +91,16 @@ export class FetchInvoice extends AsyncHandler({
     let response = await this.query(service, paramName, accessKey);
 
     // the state service answered an unbilled 609/617/618: the unified one, once (as the batch runs)
-    if (fallback && UNIFIED_FALLBACK_CODES.has(response.code) && !isBilled(response))
+    if (
+      fallback &&
+      UNIFIED_FALLBACK_CODES.has(response.code) &&
+      !isBilled(response)
+    )
       response = await this.query(fallback, paramName, accessKey);
 
     const data = response.data?.[0];
+
+    if (isEmptyAnswer(response)) return { error: "infosimples_empty" };
 
     if (response.code !== 200 || !data)
       return { error: `infosimples_${response.code}` };
@@ -104,7 +114,10 @@ export class FetchInvoice extends AsyncHandler({
   }
 
   // false when another panelist redeemed the key between the validation and now
-  private async redeem(panelistId: number, items: ReturnType<typeof toRedeemedItems>) {
+  private async redeem(
+    panelistId: number,
+    items: ReturnType<typeof toRedeemedItems>,
+  ) {
     try {
       await this.InvoicesRepository.redeem({
         panelistId,
@@ -114,7 +127,10 @@ export class FetchInvoice extends AsyncHandler({
 
       return true;
     } catch (error) {
-      if (error instanceof Error && error.name === "TransactionCanceledException")
+      if (
+        error instanceof Error &&
+        error.name === "TransactionCanceledException"
+      )
         return false;
 
       throw error;

@@ -18,7 +18,7 @@ export const createSubmission: HttpRoute = {
     const parsed = bodySchema.safeParse(body);
 
     if (!parsed.success)
-      return { status: 400, body: { error: "invalid_body" } };
+      return { status: 400, body: { error: "invalidBody" } };
 
     const { panelistId, qrText } = parsed.data;
 

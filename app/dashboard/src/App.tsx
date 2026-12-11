@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { API_URL } from "./api";
+import "./shell.css";
 import { CategoriesTab } from "./tabs/Categories";
 import { ExplorerTab } from "./tabs/Explorer";
 import { InvoicesTab } from "./tabs/Invoices";
@@ -19,31 +19,40 @@ const TABS = {
 
 type TabKey = keyof typeof TABS;
 
-export const App = () => {
-  const [tab, setTab] = useState<TabKey>("explorer");
+const NAVIGATION: { title: string; tabs: TabKey[] }[] = [
+  { title: "Análise de compras", tabs: ["categories", "explorer"] },
+  { title: "Operação", tabs: ["submissions", "items", "products", "invoices"] },
+];
 
-  const { Component } = TABS[tab];
+export const App = () => {
+  const [tab, setTab] = useState<TabKey>("categories");
+  const { Component, label } = TABS[tab];
 
   return (
-    <div className="layout">
-      <header>
-        <h1>NF Camera</h1>
-        <span className="muted">{API_URL}</span>
-      </header>
-
-      <nav className="tabs">
-        {Object.entries(TABS).map(([key, { label }]) => (
-          <button
-            key={key}
-            className={key === tab ? "active" : ""}
-            onClick={() => setTab(key as TabKey)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      <Component />
+    <div className="workspace-shell">
+      <aside className="workspace-nav">
+        <div className="wordmark"><span aria-hidden="true">NF</span> Camera</div>
+        <nav aria-label="Navegação principal">
+          {NAVIGATION.map((group) => (
+            <section key={group.title}>
+              <h2>{group.title}</h2>
+              {group.tabs.map((key) => (
+                <button key={key} aria-current={tab === key ? "page" : undefined}
+                  onClick={() => setTab(key)}>
+                  {TABS[key].label}
+                </button>
+              ))}
+            </section>
+          ))}
+        </nav>
+      </aside>
+      <div className="workspace-page">
+        <header className="page-heading">
+          <h1>{label}</h1>
+          {tab === "categories" && <p>Explore a presença dos segmentos nas notas e sua participação no valor bruto das compras.</p>}
+        </header>
+        <Component />
+      </div>
     </div>
   );
 };

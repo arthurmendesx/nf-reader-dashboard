@@ -66,7 +66,7 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 ### 4.1 Query layer
 
 - **DuckDB, embedded in the local API.** No Postgres, no duckdb-wasm, no BI tool. DynamoDB stays the app database. **No new Dynamo indexes or routes for analysis.**
-- **Build script** (`pnpm pipeline analytics-build`, to be written):
+- **Build script** (`pnpm pipeline analyticsBuild`, to be written):
   - reads the redeemed keys and classifications from DynamoDB;
   - reads the raw JSON from `app/api/data/raw/` (each receipt counted once);
   - reads the panelist profiles joined through the owner on each redeemed invoice;
@@ -106,7 +106,7 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 
 ### 4.4 Panelists, receipt ownership and demographic exploration (Arthur, 2026-12-10)
 
-**Demo scope.** This is an internal presentation of a client-oriented product. Combine the collected receipts with a larger simulated panel now. Start with one audience: for example, select SEL A and Northeast residence together, then rank categories or open brands and stores for that group. Adding a comparison is optional. A visible demo label and the actual numerator and denominator are sufficient context.
+**Demo scope.** This is an internal presentation of a client-oriented product. Combine the collected receipts with a larger simulated panel now. Start with one audience: for example, select SEL B and Northeast residence together, then rank categories or open brands and stores for that group. Adding a comparison is optional. A visible demo label and the actual numerator and denominator are sufficient context.
 
 **Grow the panel.** Target at least 30 stable demo identities across the intended quotas, with room to grow as Arthur collects more receipts. The five legacy IDs describe the current seed. The wireframe's 120 identities illustrate the interaction. Determine profile counts and receipt frequencies from the demo needs and available receipts. Preserve prior assignments when a new batch arrives. Assign demo receipts independently of their products, brands and spend.
 
@@ -115,6 +115,114 @@ app/web/             Expo app: the camera (has its own AGENTS.md for Expo rules)
 **Real-panel handoff.** Arthur already has a panel with demographic data. When connected, the real upload supplies its owner and a profile adapter supplies demographics using the same logical ID. Confirm the external identifier, SEL codes and field mapping with the panel owner at integration time. DuckDB builds a read model from the receipt owner and profiles; the category, brand and geography queries share that join in both modes. Missing profiles stay eligible in unrestricted receipt totals. Demographic cuts report their observed buyer base and profile coverage.
 
 **Acceptance for implementation.** Adding a batch or rerunning the seed preserves existing receipt owners and profiles. Every item's owner agrees with its invoice. Rebuilding the snapshot preserves receipt and line counts. A buyer with two qualifying receipts counts once in buyer incidence and twice in receipt incidence. If legacy mock purchases are reassigned, follow the backup/restore procedure in 4.0.1: item keys include the owner, so migrate those items, indexed attributes and corresponding submissions consistently. The existing receipt processing pipeline remains the entry point for real submissions.
+
+### 4.4.1 Integration design for the panel (Claude, 2026-12-10, from Arthur's direction)
+
+Arthur's direction: mock panelists are fine (the audience knows), but the swap to the real panel must be clean. The real panel has many panelists, with real demographics and real receipts attributed to them. So **only two pieces may differ between demo and production: where a profile comes from, and who assigns the owner.** Everything downstream (entities, build, queries, front) is the same code in both modes.
+
+**Where each piece lives (code verified 2026-12-10):**
+
+| Piece | Today | Design |
+|---|---|---|
+| Owner of a receipt | `INVOICE.panelistId: number`. Partition `PANELIST#<id>` on `INVOICE` and `PURCHASED_ITEM`; `byCategory`/`bySegment` range keys start with it. Real path: `POST /submissions { panelistId }` (`createSubmission.ts:8`). | Unchanged. In production the app sends the real ID; mock assignment never runs. |
+| Mock assignment | Hardcoded round-robin over `[1001…1005]` in two places: `seed/purchasedItems.ts:6` and `triage/importAiReceipts.ts:35`. | **One** function, `assignMockOwner(receipt, profiles, loads)`, used by the seed, the AI import and any batch submission script. The two arrays are deleted. |
+| Profile (demographics) | Does not exist. | New provider `PanelProfileProvider` (flash-survey pattern: `definition.ts`/`implementation.ts`) with `listProfiles()` / `getProfiles(ids)`. Demo implementation: a `PANELIST` entity in Dynamo with `source: "mock"`. Real implementation: an adapter to the panel's base. Same interface, swapped in the injector. |
+| Analytics | `receipt.panelist_id` only. | The build calls the provider. It writes a `panelist` table (`panelist_id, sel, age_band, gender, residence_uf, residence_region, source`) and a left join in `v_line`. The queries read `panelist`, never the source. |
+
+**Profile shape (one per panelist, current profile):**
+- `panelistId`, `source: "mock" | "panel"`, `updatedAt`.
+- `sel`: stored as the **ABEP Critério Brasil** code (`A`, `B1`, `B2`, `C1`, `C2`, `DE`), with grouping as a derived field. Use the panel's own codes if they differ (confirm at integration).
+- `birthYear`, giving a derived `ageBand`. The band is not stored, so it can be re-cut later.
+- `gender`, `residenceUf`, `residenceCity`.
+- **Region is derived** from the UF in the build.
+- Missing fields stay NULL, counted as profile coverage (4.4).
+- v1 uses the **current** profile. Demographics at purchase time would need effective-dated history, and only the real panel can supply that.
+
+**Mock panel generation (`pnpm pipeline panel-seed`, idempotent):**
+- At least 30 profiles (4.4), scaled to the receipt volume (about 6–8 receipts per panelist, so repeat and history exist).
+- Quotas are spread on purpose across SEL × age band × region.
+- Every residence UF that has store receipts has profiles, weighted by its receipt count.
+- Generated once with a fixed seed and persisted. A later batch only **adds** profiles (a new UF, or no room left); it never rewrites existing ones.
+
+**Mock assignment rule (deterministic, persisted on `INVOICE.panelistId`):**
+- Process receipts not yet owned, in order of issue date, then key.
+- Candidates are mock panelists who **live in the store's UF**. A fixed share (proposed 10%, chosen by a hash of the access key) goes to a panelist from another UF. That way the residence map and the store map really differ, and travel purchases exist.
+- Among the candidates, choose the least-loaded one, with a hash of the key as tiebreak.
+- Never decided by products, brands or spend (4.4).
+- An existing non-mock owner is never touched.
+
+**Collision guard.**
+- Real panel IDs are 5–8 digit numbers (Arthur, 2026-12-10), so `panelistId: number` stays.
+- Mock IDs live in a reserved 9-digit range, `900000001+`, which a real ID can never reach. The profile also carries `source`.
+- A real ID can never be read as a mock ID, and the build can report the mock share.
+- The legacy 1001–1005 are migrated into that range.
+
+**Legacy migration (one-off CLI, never in the queue):**
+1. Back up the table (4.0.1).
+2. For each receipt owned by 1001–1005, delete and re-create the `INVOICE` (its key includes the owner) and its `PURCHASED_ITEM`s under the new owner, with indexed attributes, then update `SUBMISSION.panelistId`.
+3. Verify the 4.4 acceptance checks, and confirm that a rerun changes nothing.
+
+**Handoff to the real panel (what changes that day):**
+1. Write the panel implementation of `PanelProfileProvider`.
+2. Map its fields to the profile shape.
+3. Real receipts arrive through the existing pipeline with their real `panelistId`.
+
+Mock profiles and their receipts stay labelled `source: "mock"` until deleted. No query, entity or front change is needed.
+
+**Open for Arthur:**
+- *(Resolved 2026-12-10)* Real panel IDs are numeric, 5–8 digits; the type stays `number`.
+- *(Resolved 2026-12-11)* Residence: 90% same UF as the store, 10% a trip to another UF (Arthur).
+
+**Implemented (2026-12-11):**
+- `PANELIST_PROFILE` entity: partition `PANELIST#<id>`, range `#PROFILE`. It is read through `PanelProfileProvider` (`providers/panelProfile/`).
+- `src/panel/`:
+  - `toMockProfile` gives a deterministic profile per ID.
+  - `assignMockOwners` applies the rule above, with least-loaded and hash tiebreaks.
+  - `mockPanel` adds missing profiles (about 7 receipts per panelist per UF) and moves every receipt owned by 1001–1005 to a mock owner. It updates the `INVOICE` owner, re-creates the items, then the submissions.
+- First dry run, on 231 receipts: 42 profiles, 24 trips.
+- **Run for real on 2026-12-11** (after a backup): 379 receipts, 59 profiles (SEL A 5, B 17, C 23, DE 14), 44 trips (11.6%). Every receipt now has a profile, and no owner from 1001–1005 is left. A second dry run changes nothing. New receipts need `mockPanel` again, followed by `analyticsBuild`.
+- **Still open:** the round-robin over 1001–1005 in `seed/purchasedItems.ts` and `triage/importAiReceipts.ts` stays as the "unassigned" marker; `mockPanel` reassigns it.
+
+### 4.4.2 Analytics contract (Claude · approved by Arthur 2026-12-11 · implemented)
+
+**Source of truth: [`app/api/src/analytics/contract.ts`](app/api/src/analytics/contract.ts).** It holds zod schemas for each query's params **and** its response.
+- The API validates params with it, and a test checks every SQL result against the response schema on the snapshot. If the SQL drifts, the test breaks before the front does.
+- The dashboard imports **types only**: `import type { QueryParams, QueryResponse } from "../../api/src/analytics/contract"`. Verified that this compiles in the dashboard with no zod dependency. The hand-written types in `dashboard/src/analytics.ts` are replaced as each query migrates.
+- Codex builds the front against these types, using fixtures that satisfy the schemas. Claude implements the SQL. Integration then means swapping the fixtures for the route.
+
+**Rules baked into the contract:**
+- **Every response is `{ snapshot, base, rows }`.**
+  - `base` (R) comes back even when no row matches.
+  - It carries both units, the period actually covered, `undatedExcluded`, the split by source, and profile coverage (buyers, with profile, mock).
+- **Every count comes in both units, `receipts` and `buyers`.** The front toggles between them without refetching. There is no `unit` param.
+- **Flat, optional `selection`:**
+  - receipt filters: `from`, `to`, `storeUf`, `excludeAi`;
+  - audience filters: `selGroup` (ABEP A/B/C/DE), `ageBand`, `region`, `residenceUf`, `gender`.
+  - With no filter, the selection is the whole observed panel.
+- **A comparison is two calls** with different audiences. The front checks that both carry the same `snapshot.buildId` and refetches if they don't. No query takes a `reference` param.
+- **Focus** (`groupKey` and/or `brand`) only qualifies the numerator. `groupKey` is `cat:<id>`, `raw:<segment>|<category>` (pending or unmapped), `seg:<segment>` or `none`. It is the drill key everywhere, never a display label.
+
+**The queries:**
+- `filterOptions` replaces hardcoded options: months, UFs, quotas, and brands with the categories they appear in.
+- `categories` gives segment → category incidence and spend, plus `openLines` and `openReceipts`. **This changes the current shape**, so the Categories tab migrates in the same change.
+- `categoryBrands` returns the brands inside one `groupKey`, each with the category's counts (F) next to it. Reach adds up to more than 100%.
+- `byUf` always returns all 27 UFs. `geography` is `store` or `residence`. `eligible = 0` means no base (hatched), which is different from 0%.
+  - **Both UF filters are accepted** (Codex, 2026-12-11). Only the filter on the mapped geography is dropped, so the map always shows every UF. The other one stays: "where do BA residents shop" is `{ geography: "store", residenceUf: "BA" }`.
+  - The contract drops the mapped geography's own UF when it parses the params (`.overwrite`), so the rows and `base` always describe the same audience (Codex review of `0b489a6`).
+  - **Map → evidence:** send the opposite UF as the filter and the clicked UF as `uf`. Clicking SP on the "where BA residents shop" map is `evidence { residenceUf: "BA", geography: "store", uf: "SP" }`.
+- `evidence` lists the receipts behind any number above, with the same selection and focus, `matchedLines`, the source and AI confidence, the owner's profile, and pagination. Internal use only.
+- `receiptBasket` returns one whole receipt with `isMatch` per line, plus a `receipt` header (store, date, source, total paid, owner, profile; `null` for an unknown key). The header was added during implementation because the basket needs it.
+- `brief` gives `matching` (receipts and buyers) over the base, plus the rule, the period and the counts.
+- `sample`, `explorerOptions` and `explorerSearch` are legacy (`{ rows }` with snake_case rows) for compatibility. The dashboard Explorer uses searchLines, categories and filterOptions.
+
+**How it is implemented (2026-12-11, for Codex):**
+- **Route:** `POST /analytics/query { queryId, params }` answers `{ queryId, ms, ...response }`. Errors are `400 unknownQuery`, `400 invalidParameters`, `503 analyticsNotBuilt`.
+- **Front client:** `ask(queryId, params)` in `app/dashboard/src/analytics.ts` is typed by the contract (`QueryParams<Id>` → `QueryResponse<Id>`). `query<T>()` stays for the legacy ids. The Categories tab and the Explorer basket already use `ask`.
+- **Each SQL file** (`queries/<queryId>.sql`) returns one row holding that query's own top-level fields. The runner adds `snapshot` (`snapshot.sql`) and `base` (`base.sql`, the same selection) the same way for every query.
+- **Build macros** keep the selection in one place: `selected_receipts(...)` is R with the owner's profile, and `in_focus(...)` is the focus predicate. `v_line.group_key` is the drill key.
+- **Tables:** `panelist` (from `PanelProfileProvider`), `uf` (27 UFs with their region) and `snapshot`.
+- **`test/analyticsContract.test.ts`** checks every answer against its schema, and checks that one focus gives the same receipts in `categories`, `categoryBrands`, `byUf`, `evidence` and `brief`.
+- **Brand focus:** pass the `value` from `filterOptions` (the normalized brand); the `label` is for display.
 
 ### 4.5 Display rules (every visual)
 
@@ -238,15 +346,15 @@ Arthur's call (2026-12-09): persistence exists to help develop the dashboard, so
 1. **`categories` fixes.**
    - Front gets: `base{receipts, lines, spend, undated, by_source}` returned even with no group; rows with `group_key` (id, or `raw:<segment>|<category>`) and `open_receipts`; and `snapshot`.
    - Valid today: **yes**.
-2. **`category-brands {categoryId|groupKey, uf?, from?, to?, excludeAi?}`.**
+2. **`categoryBrands {categoryId|groupKey, uf?, from?, to?, excludeAi?}`.**
    - Front gets: per brand ("sem marca" kept) `receipts, spend, cat_receipts, base_receipts`.
    - Valid today: **yes**. Shares add up to more than 100% (11/35 receipts have more than one brand), so label that.
-3. **`brand-by-store-uf {categoryId, brand?, from?, to?}`.**
+3. **`byUf {categoryId, brand?, from?, to?}`.**
    - Front gets: all 27 UFs with `n`, `n_cat`, `N`; N = 0 means no base.
    - Valid today: **partly**. It is real but thin. For example, Coca-Cola in SP is in 7 of 9 refrigerantes receipts (70 receipts in SP); in BA it is 0 of 3.
-4. **Evidence:** `explorer-search` gains `categoryId`, `brand`, `uf` and pagination. Rows carry `source`, `ai_confidence`, and **which lines matched** (to highlight them in `receipt-basket`). Search works inside the selected group.
+4. **Evidence:** `explorerSearch` gains `categoryId`, `brand`, `uf` and pagination. Rows carry `source`, `ai_confidence`, and **which lines matched** (to highlight them in `receiptBasket`). Search works inside the selected group.
    - Valid today: **yes**, internal use.
-5. **`brief-count {same selection}`.**
+5. **`brief {same selection}`.**
    - Front gets: `n_receipts`, `base_receipts`, the rule echoed back, the period, the undated count, and `snapshot`.
    - Valid today: **yes, in receipts**.
 6. **Decision for Arthur (below).** Then, if chosen, `PANELIST` + reassignment.
@@ -283,7 +391,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 | 4 | Drill-down key for pending pairs | Partly there already: pending and unmapped rows carry the raw segment and category in `mapped_segment`/`mapped_category`, with `mapped_category_id` NULL. | Make it explicit: `group_key` = id, or `raw:<segment>\|<category>`. |
 | 5 | Open-label notice counts all of the category's receipts | **Confirmed** in `OpenLabels.tsx`. Not visible today, because no category mixes approved and open pairs. Counterexample: the next propose run maps a new "refrigerante" pair (2 receipts) into `refrigerantes` (35 approved). The notice would say 37 notas instead of 2. | Agree. Add an `open_receipts` column. |
 | 6 | Common axis when comparing groups | The per-segment scaling in `CategoryTable` only holds for one group. | Agree. |
-| 7 | The Explorer filters by raw category | Confirmed. | Agree. Add a `categoryId` param to `explorer-search` before any Categories → Explorer drill-down. |
+| 7 | The Explorer filters by raw category | Confirmed. | Agree. Add a `categoryId` param to `explorerSearch` before any Categories → Explorer drill-down. |
 
 **Answers to the questions**
 
@@ -298,7 +406,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 - **Can the category SQL support this?** Yes, with fixes 1, 2, 4 and 5 above.
   - Aliases go through `mapped_category_id`.
   - Lines without a brand (23.7%) stay visible as "sem marca" in brand views.
-  - The evidence query must return `source` and `ai_confidence` per receipt, as `receipt-basket` already does.
+  - The evidence query must return `source` and `ai_confidence` per receipt, as `receiptBasket` already does.
 - **Snapshot pinning:**
   - Two route calls can straddle a rebuild: each call opens the file, and the build renames it.
   - So all cohorts go in **one statement per response** (`UNION ALL` of cohorts inside the SQL).
@@ -335,7 +443,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 - **Smallest slice Claude would implement first.** None of these steps changes the schema:
   1. the `categories.sql` fixes (1, 2, 4, 5);
   2. Brands in a category (4.6 item 3), with the store-UF × brand table and map, in receipts;
-  3. the evidence drill by `categoryId` / brand / UF, reusing `receipt-basket`.
+  3. the evidence drill by `categoryId` / brand / UF, reusing `receiptBasket`.
 
   After that, 4.4 ownership plus `PANELIST`, which unlocks quotas and buyers.
 - **Also open:**
@@ -351,6 +459,155 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 - *(Resolved 2026-12-09)* City lookup: yes, through BrasilAPI into a `COMPANY` entity (4.0). Owner/persona storage: in DynamoDB (4.0).
 
 ## Task log
+
+### 2026-12-11 · Claude · Explorer search paged (Arthur)
+
+- **Problem:** with no search text, `searchLines` returned every line (4,159 lines, about 1.5 MB), and the cards and charts added them up in the browser.
+- **The answer is now computed by the API:**
+  - `buckets`: one card per bucket (lines, receipts, stores, UFs, spend);
+  - `matchedReceipts`: receipts with at least one matching line;
+  - `picked`: the chosen `bucket`, with its line and receipt counts plus the top 10 per chart (brand, category, store UF);
+  - `rows`: only one page (`limit`, default 100 and at most 500, plus `offset`).
+  - The answer with no filter is now about 39 KB.
+- **Front:**
+  - the cards and charts read those totals;
+  - choosing a bucket queries again instead of filtering in the browser;
+  - `Pager` shows "Linhas 1–100 de N";
+  - the previous answer stays on screen while a page loads, so the view keeps its place;
+  - `countDistinct` was removed.
+- **Checked:** `test/analyticsFixture.test.ts` covers that two pages return different rows while the totals stay the same. On the real snapshot it shows 375 receipts / 4,159 lines, Cabelos 28 / 40, and "coca" split between `identified` 58 and `description` 2. Checked in the browser.
+- **Noticed, not changed:** the brand match uses `contains`, so "coca" also finds Mococa as an identified brand.
+- **Codex review of `ee207f8`, fixed:**
+  - **`useDb` keeps only the latest request.** An older answer that arrives late is dropped. This applies to every screen.
+  - **The Explorer answer carries the params it was asked with,** so the page indicator and the selected card follow what is on screen. While the next answer loads, the results stay visible but dimmed (`.is-loading`) and closed to clicks.
+  - **SQL:** the table page uses its own `ORDER BY … LIMIT … OFFSET` subquery. The totals still read every match.
+  - **Checked in the browser:**
+    - page 2 was delayed by 3 s while a newer "coca" search ran, and "coca" stayed on screen;
+    - during a slow page turn, the indicator kept "1–100" and the rows took no clicks.
+    - The pages equal slices of the full ordering at offsets 0, 100 and 300.
+  - The dashboard has no test runner, so the race is covered by that browser check, not by a unit test.
+- **Codex review of `174397c`, fixed:**
+  - **Polling survives a manual refresh.** When "atualizar" replaced an automatic read that was still in flight, the dropped read stopped scheduling the next one, so Envios stopped polling. A dropped read now schedules the next one anyway.
+    - Checked in the browser: an automatic read was held 3 s while "atualizar" ran, and reads kept coming every 3 s afterwards.
+  - **Keyboard during a page load.** The bucket cards and the pager buttons are `disabled` while loading, since `pointer-events: none` stops only the mouse. Checked: a second activation during the load sent no request.
+
+### 2026-12-11 · Explorer and populated snapshot validation
+
+- Arthur verified the integrated UI against DuckDB. SEL B + Northeast has 4 buyers and 22 receipts. SEL A + Northeast is empty. Stores span 22 UFs. In the BA-store Cabelos selection, 12 of 15 receipts are from BA residents, and three are from residents of MG, RS and SC.
+- Explorer now reads the mapped category through the typed searchLines query and uses group keys from categories. The subsequent receipt-base change excludes receipts without items. The count of receipts with matching lines is shown separately.
+
+### 2026-12-11 · Codex · First dashboard flow on the analytics contract
+
+- Categories consumes one audience at a time. SEL, age band, gender, residence region/UF, store UF and dates come together in the selection. Selecting a category opens brands with both receipt denominators.
+- Contract question for Claude: can `byUf` keep the opposite geography filter? For a store map of purchases by Bahia residents, `residenceUf=BA` must still constrain eligible receipts. Today the schema omits both UF filters and the SQL passes NULL for both. Please cover that case and the reverse in the contract tests.
+- Contract question for Claude: should the unidentified-brand row open evidence? If so, the focus needs an explicit “unidentified” selector distinct from an omitted brand. For now this row is descriptive.
+- Chromium smoke-tested the SEL + region -> category -> brand flow at 375px and 1280px with synthetic responses. A run against the populated DuckDB is still pending.
+
+### 2026-12-11 · Codex · Dashboard presentation layer
+
+- Arthur approved the 90/10 residence proposal. The API/seed owns this rule. The UI will consume residence and purchase location as separate fields when Claude publishes the query contracts.
+- Categories now opens the dashboard, with analysis and operations navigation, receipt filters, consistent share scales and keyboard segment selection. Existing query IDs are used. Verified the dashboard build and exercised the interface with synthetic API responses at 375px and 1280px.
+
+### 2026-12-11 · Claude · Receipts without items (Arthur)
+
+- **Found:** 5 of 379 receipts had no items.
+  - **2 were empty Infosimples answers:** `200`, billed, with no products and no total (BA `2925…0930`; MT `5126…3058`, queried less than 24 h after issue). They were saved in `data/raw` as paid answers, so the replay would have served the empty answer forever.
+  - **3 were AI reads of photos that hide the items:** a DANFE header, page 1 of 6, and a screenshot of the Fazenda portal. `importAiReceipts` imported them anyway.
+- **Base rule:** `selected_receipts` keeps only receipts with at least one line, and `filtered_receipts` holds every receipt that passes the filters. `base.noItemsExcluded` reports the difference, so R and every denominator count only receipts whose items are known.
+- **Intake:** `isEmptyAnswer` (in `steps/normalize.ts`) is one rule shared by three places:
+  - `FetchInvoice` fails an empty `200` as `infosimples_empty` and does not save it;
+  - the batch does not write its raw file and leaves it `ready`;
+  - the replay ignores an empty answer saved earlier.
+  - The raw file stays on disk because the build requires it for a redeemed receipt.
+- **`importAiReceipt`:**
+  - a reading with 0 items is not imported (`noItems`);
+  - an invoice redeemed with 0 items is refilled from a reading that has items, keeping the same owner (`refilled`).
+- **Recovered:** the MT receipt from its photo (11 items, R$ 82,61 after a R$ 26,95 discount, score 0.94). The first item's description came back empty, so it was filled by hand from the photo ("CX BOMBOM 220G GAROTO"), and the reading's `notes` record it. A table backup was taken first.
+- **Now:** 375 receipts in R and 4 left out (BA plus the 3 NF-e).
+- **Still open:**
+  - **The BA receipt:** its INVOICE exists empty, so a resubmission would fail with `already_redeemed`. With the new token, delete that INVOICE (after a backup), then resubmit.
+- **Integrated on the UI branch:** the Explorer fixture checks the eligible base, excluded receipts, and distinct matching receipts with no filters.
+
+### 2026-12-11 · Claude · 11 Dec batch (in progress), table backup, category map
+
+- **Batch input:** 381 images in the zip; 377 are new, with no overlap with earlier batches (MD5). They are in `~/offer/nf/nf/q1-2026-12-11`, and the outputs in `app/api/data/triage/q1-2026-12-11/` (`triage.json`, `submissions.jsonl`).
+- **Triage:**
+  - 140 photos have a valid QR (135 unique NFC-e keys).
+  - 131 are receipts without a QR (111 NFC-e, 20 NF-e); 66 of them have a valid printed key (53 NFC-e, 13 NF-e).
+  - 4 are NFS-e, and 102 are not receipts.
+  - AI reading cost US$ 2.54.
+- **Infosimples:**
+  - 186 keys were submitted, mock owners 1001–1005; 148 are redeemed.
+  - Two tokens ran out (603) during the batch, and the server was stopped each time.
+  - **22 keys wait for a new token** (`keys-retry.txt` lists the earlier retries); 5 more got a 600.
+  - The 49 + 5 receipts that only needed classification were classified outside the queue, with the same `classifyInvoice` code.
+- **Snapshot:** 379 receipts, 4,148 lines.
+- **New `pnpm pipeline tableBackup` / `tableRestore --file`** (`src/backup/table.ts`): raw items with their keys go to `data/backups/`.
+  - Verified: 8,618 items in the backup match the table count. A restore of the same file left the count unchanged.
+  - The restore only puts items; it never deletes.
+- **Category map:**
+  - `categoryMapPropose` now matches the model's answer to the exact raw pair even when the model adds stray spaces (`" chaleiras"`). Before, it rejected the whole proposal.
+  - 22 new pairs were proposed (21 new ids, plus `casa|calçados` → the existing `outros:calcados`). They wait for Arthur's review.
+- **Category grain (Arthur, 2026-12-11):** too many categories with a single receipt. Proposal in [docs/category-taxonomy.md](docs/category-taxonomy.md): three levels (segment → a closed list of ~61 categories → the raw label as subcategory). Approved and published: 62 categories in `analytics/categoryCatalog.ts`. The flow is `categoryMapDraft` → `categoryMapCompare` → `categoryMapPublish` (back up first). `receiptBasket` rows carry `subcategory`, the raw label.
+- **Next:**
+  1. a new token, then the remaining keys;
+  2. `importAiReceipts`;
+  3. the review and approval of the map;
+  4. a backup, then `mockPanel` (done for the first 379 receipts; rerun after new ones);
+  5. a rebuild.
+
+### 2026-12-11 · Claude · Answers to Codex (byUf filters, "sem marca" evidence)
+
+- **1. Residence filter on the store map:**
+  - **Fixed.** `byUf` now keeps `residenceUf` when mapping stores, and keeps `storeUf` when mapping residences. It drops only the mapped dimension's own filter.
+  - **Codex review of `0b489a6`:**
+    - The base now comes from the same normalized selection as the rows.
+    - `test/analyticsFixture.test.ts` builds a two-receipt DuckDB (a BA resident buying in SP, an SP resident buying in BA) through the build's `writeSnapshot`. It checks exactly which UF receives each receipt in both directions, and the map → evidence click.
+- **2. Opening the receipts behind "Sem marca identificada":**
+  - **Agreed to defer.** An absent `brand` and `brand: null` both bind as SQL `NULL`, so `null` cannot mean "only unbranded".
+  - **Proposal for when it is built:** a separate focus flag, `noBrand: true`, mutually exclusive with `brand` and enforced by `refine`. It would hold the lines whose `brand_norm` is empty, and work the same way in `evidence`, `brief`, `byUf` and `receiptBasket`.
+
+### 2026-12-10 · Claude · camelCase everywhere we own the name (Arthur)
+
+- **What changed:**
+  - **Query ids and SQL files:** `explorerOptions`, `explorerSearch`, `receiptBasket`, plus the contract's `filterOptions`, `categoryBrands`, `byUf`.
+  - **CLI commands:** `analyticsBuild`, `companiesBackfill`, `importAiReceipts`, `readReceipts`, `seedItems`, `importLegacy`, `ragClassify`, `ragEval`, `ragReset`, `categoryMapPropose`, `categoryMapSet`, `categoryMapApprove`.
+  - **CLI flags:** `--dryRun`, `--onlyNoQr`, `--withBrasilApi`, `--maxLlm`, `--topK`, `--prioritizeNonSupermarket`.
+  - **HTTP error codes:** `unknownQuery`, `invalidParameters`, `analyticsNotBuilt`, `invalidLimit`, `invalidJson`, `invalidBody`, `routeNotFound`, `internalError`, `notFound`.
+  - Docs updated in AGENTS.md and `app/README.md`. The old command names now just print the usage.
+- **Deliberately unchanged:**
+  - **Vendor fields:** Infosimples `valor_a_pagar`, OpenAI `json_schema`, DynamoDB `begins_with`, and the like.
+  - **Pipeline codes persisted in DynamoDB:** `already_redeemed`, `cnpj_not_found`, `infosimples_<code>`, `<step>_failed`. Existing `SUBMISSION` items hold them.
+  - **DuckDB column names:** they are internal. The contract maps every response to camelCase.
+  - **BrasilAPI's internal `not_found` status.**
+- **Verified:**
+  - API and dashboard `tsc` are clean.
+  - The full API suite passes (13 files, 116 tests).
+  - `analyticsBuild` and `categoryMapApprove` ran against LocalStack.
+
+### 2026-12-10 · Claude · Analytics contract draft (4.4.2)
+
+- **Arthur:** contract first, before any back or front code. Real panel IDs are numeric, 5–8 digits, so mock IDs move to `900000001+`.
+- **Wrote `app/api/src/analytics/contract.ts`:** params and response schemas for `filterOptions`, `categories`, `categoryBrands`, `byUf`, `evidence`, `receiptBasket` and `brief`.
+- **Verified:** the API `tsc` is clean, and a type-only import from the dashboard compiles. The probe file was removed.
+- **Not wired yet:** the registry and SQL are unchanged.
+- **Open:** Arthur's approval of the contract; the residence rule (90/10 vs independent).
+- **Next:** the contract test, then the SQL query by query. Codex can start the front against the types now.
+
+### 2026-12-10 · Claude · Panel integration design (4.4.1)
+
+- Fast-forwarded to Codex's `984bce7` (new 4.4, `DASHBOARD-UX.md`, wireframe in `docs/design/`).
+- **Arthur's direction:** mock panelists are not a concern, but the future integration with the real panel must be clean.
+- **Added 4.4.1:**
+  - the provider boundary for profiles (`PanelProfileProvider`, mock implementation backed by a Dynamo `PANELIST`);
+  - one deterministic `assignMockOwner` replacing the two round-robin arrays;
+  - ABEP SEL codes and birth year in the profile;
+  - a reserved mock ID range;
+  - the one-off legacy migration;
+  - what changes on handoff day.
+- **The council's quota deferral is superseded** by 4.4, as Codex's update note already says.
+- **Open for Arthur:** the type of the real panel ID; the residence vs store-UF rule.
+- **Next, unchanged:** the `categories.sql` fixes → brands by category and store UF → evidence → brief. In parallel: `panel-seed` + assignment, after Arthur answers the two questions.
 
 ### 2026-12-10 · Arthur / Codex · Internal demo and panel integration
 
@@ -391,7 +648,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
   - **Key deviation from 4.2:** keyed by `(rawSegment, rawCategory)`, not `category_raw` alone. 12 raw labels appear under two segments, and a pair can need a different target (pet `medicamentos` → `medicamentos para pets`).
   - A `categoryId` has one segment; the proposal is rejected if it breaks that, or if the model drops, adds or repeats a pair.
 - **`providers/aiCategoryMapper`** (one LLM call, `LLM_CLASSIFIER_MODEL`, strict JSON schema, prompt in `utils.ts`). Merges only true synonyms; no parent groups.
-- **CLI:** `category-map-propose` (only unmapped pairs, so reruns cover new labels and reuse existing ids), `category-map-set --segment --category --to <categoryId>` (review correction, approved), `category-map-approve`.
+- **CLI:** `categoryMapPropose` (only unmapped pairs, so reruns cover new labels and reuse existing ids), `categoryMapSet --segment --category --to <categoryId>` (review correction, approved), `categoryMapApprove`.
 - **Result:** 189 pairs → 176 categories. 13 merges (`massas`→`macarrões`, `sacos para lixo`→`sacos de lixo`, 11 labels split across segments). `ervas-mate` → bebidas. `artigos diversos` (casa + outros) stays **pending**. One correction in review: higiene `sabões` (a Palmolive liquid hand soap) → `sabonetes` instead of limpeza `sabões`. 2.4k in / 10k out tokens.
 - **Build:** new table `category_mapping`; `v_line` adds `mapped_category_id`, `mapped_category`, `mapped_segment`, `mapping_status`. Pending or unmapped labels keep the raw name and segment, with no id. Raw `segment`/`category` are unchanged (the Explorer still uses them).
 - **Query `categories`** (`uf`, `from`, `to` define R): one row per segment and per mapped category (`GROUPING SETS`), with receipts, stores, lines, gross spend, `open_lines` (not approved) and the base `R` (receipts, lines, spend) on every row.
@@ -429,7 +686,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
   - One manual override: a screenshot of an NF-e lookup that the AI called `other_document`.
 - **New `providers/aiReceiptReader`:** one vision call (`LLM_QR_READER_MODEL`) classifies the document and, for a receipt, transcribes the issuer, date, printed key, items and totals. It is never asked for the CPF. Cost was US$ 1.60 for 157 images.
 - **New `steps/receiptConfidence.ts`:** a 0–1 score built from objective checks (items vs total, line arithmetic, CNPJ and key check digits, completeness, date) plus the model's own rating. Result: 50 high, 27 medium, 11 low. Tested in `test/receiptConfidence.test.ts`.
-- **New CLI:** `pnpm pipeline read-receipts --dir --images --out`, which is resumable (one JSON per image).
+- **New CLI:** `pnpm pipeline readReceipts --dir --images --out`, which is resumable (one JSON per image).
 - `isCnpjCheckDigitValid` is now exported from `steps/validateKey.ts`.
 - **Infosimples (Arthur approved sending the printed keys too):**
   - 62 unique NFC-e keys, from QR and printed, went through `POST /submissions` with mock panelists 1001–1005.
@@ -440,7 +697,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
   - The 39 AI-read receipts **without** an access key stay in files only. The key is the INVOICE identity, the UF source, the product `cnpjRoot` and the dedupe; a keyless receipt needs its own identity model.
 - **AI receipts stored (Arthur approved):**
   - `INVOICE.aiReading = { image, confidence, invoice: NormalizedInvoice }`. When it is absent, the line-level invoice is the Infosimples answer in `data/raw`.
-  - `pnpm pipeline import-ai-receipts --dir <triage dir>` (`src/triage/importAiReceipts.ts`) takes no-QR receipts that have a valid printed key and were not answered by Infosimples. For each one it runs `ensureCompany`, then `redeem` with `toRedeemedItems`, then `classifyInvoice`. The issuer CNPJ comes from the key, not the transcription. Mock panelists are round-robin. Safe to rerun.
+  - `pnpm pipeline importAiReceipts --dir <triage dir>` (`src/triage/importAiReceipts.ts`) takes no-QR receipts that have a valid printed key and were not answered by Infosimples. For each one it runs `ensureCompany`, then `redeem` with `toRedeemedItems`, then `classifyInvoice`. The issuer CNPJ comes from the key, not the transcription. Mock panelists are round-robin. Safe to rerun.
   - `classifyInvoice` (`src/rag/classifyInvoice.ts`) was extracted from `CLASSIFY_INVOICE_ITEMS`; the handler and the import both use it.
   - Result: 26 imported. One more was skipped because it is the same key photographed twice. The 2 DF NFC-e came through QR, so they have no AI transcription and are not stored.
   - Build: AI receipts use `aiReading.invoice` instead of raw. `receipt.source` is `infosimples` | `ai`, plus `ai_confidence`. `receipt_paid` is the transcribed total.
@@ -472,7 +729,7 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
   - `toCompany` maps the BrasilAPI response.
 - **One shared lookup:** `ensureCompany({ cnpj, companies, brasilApi })` reads `COMPANY` first and calls BrasilAPI only for an unknown CNPJ. It returns `known | saved | not_found | unavailable`.
   - `CHECK_COMPANY` uses it, and still fails only on `not_found`.
-  - `pnpm pipeline companies-backfill` (`src/seed/companies.ts`) runs it over every redeemed CNPJ.
+  - `pnpm pipeline companiesBackfill` (`src/seed/companies.ts`) runs it over every redeemed CNPJ.
 - **Bug found and fixed:** BrasilAPI's edge returns 403/429 to Node's default `fetch` user agent. Every network lookup was failing silently and turning into "unavailable", which never blocks. The provider now sends `user-agent: nf-pipeline/1.0`. Only the 100 CNPJs already in the old file cache had been resolving.
 - **Backfill result:** 146 companies (73 from the provider's file cache, 73 from the network). A rerun gives `known: 146` and makes no network calls.
 - **Build:** `receipt.store_city` = `COMPANY.city`, falling back to the receipt's own city (accents stripped, uppercase); new `store_cnae` column. All 147 receipts now have a city, across 90 cities.
@@ -484,17 +741,17 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ### 2026-12-09 · Claude · Snapshot build, query route, Explorer screen
 
-- **Build:** `pnpm pipeline analytics-build` (`app/api/src/analytics/build.ts`).
+- **Build:** `pnpm pipeline analyticsBuild` (`app/api/src/analytics/build.ts`).
   - Reads every `INVOICE` and `PRODUCT` from DynamoDB (new `InvoicesRepository.listInvoices()`), and each invoice's raw JSON from `data/raw/`.
   - Normalizes it with the existing `normalizeInvoice` and `toProductCode`.
   - Writes `app/api/data/analytics/analytics.duckdb` to a temp file and renames it (about 2 s).
   - Tables: `receipt`, `receipt_line` (line grain, not the grouped `PURCHASED_ITEM`), `product`. View: `v_line`, which joins them and adds `description_norm`/`brand_norm` (upper, no accents).
   - UF and `key_month` come from the access key; UF reuses `STATE_ABBREVIATION_MAP` from `src/steps/routing.ts`. EAN is kept only if it has 8, 12, 13 or 14 digits.
 - **Route:** `POST /analytics/query { queryId, params }` (`src/handlers/http/analytics/runQuery.ts`).
-  - The registry with zod params is in `src/analytics/queries/index.ts`, and the SQL is in `src/analytics/queries/*.sql`: `sample`, `explorer-options`, `explorer-search`, `receipt-basket`.
+  - The registry with zod params is in `src/analytics/queries/index.ts`, and the SQL is in `src/analytics/queries/*.sql`: `sample`, `explorerOptions`, `explorerSearch`, `receiptBasket`.
   - Every declared param is bound, as NULL when absent. Each call opens the file read-only.
-  - Unknown query → 400 `unknown_query`; bad params → 400 `invalid_parameters`; missing file → 503 `analytics_not_built`.
-- **Search buckets** (`explorer-search.sql`):
+  - Unknown query → 400 `unknownQuery`; bad params → 400 `invalidParameters`; missing file → 503 `analyticsNotBuilt`.
+- **Search buckets** (`explorerSearch.sql`):
   - `identified` = the EAN matches (leading zeros ignored, so GTIN-14 equals GTIN-13), or the normalized brand contains the normalized query.
   - `description` = every query word (length ≥ 2, minus de/do/da/dos/das/del/e) appears in the description.
   - No query = `all`.
@@ -552,4 +809,4 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
   - The `queue`, `rag` and `productClassifier` tests pass (27).
   - The replay provider returns code 200 for a key that existed only in the study folder.
 - **Not verified:** a full queue run with the new config. The running `pnpm pipeline serve` predates the change and must be restarted.
-- **Next:** write `analytics-build` (4.1) and the `receipt_owner`/`persona` generation (4.4), after Arthur answers the open questions.
+- **Next:** write `analyticsBuild` (4.1) and the `receipt_owner`/`persona` generation (4.4), after Arthur answers the open questions.

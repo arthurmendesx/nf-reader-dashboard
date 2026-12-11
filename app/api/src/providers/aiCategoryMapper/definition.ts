@@ -8,14 +8,26 @@ export type RawCategory = {
   receipts: number;
 };
 
-export type ProposeParams = {
-  rawCategories: RawCategory[];
+// No category of the list fits: the pair stays pending for a person to decide.
+export const NO_CATEGORY = "none";
 
-  // Categories already in the map: a new raw label should reuse one of their ids.
-  existing: Pick<CategoryMapping, "categoryId" | "label" | "segment">[];
+// One category of the approved closed list, with the raw labels it already covers as examples.
+export type CatalogCategory = {
+  id: string;
+  label: string;
+  segment: ProductSegment;
+  raw: readonly string[];
 };
 
-export type ProposedMapping = Omit<CategoryMapping, "status"> & { isAmbiguous: boolean };
+export type ProposeParams = {
+  rawCategories: RawCategory[];
+  catalog: readonly CatalogCategory[];
+};
+
+// `isAmbiguous`: no category of the list fits; the pair stays pending for a person.
+export type ProposedMapping = Omit<CategoryMapping, "status"> & {
+  isAmbiguous: boolean;
+};
 
 export type ProposeResult = {
   mappings: ProposedMapping[];

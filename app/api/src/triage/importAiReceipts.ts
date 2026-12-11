@@ -113,7 +113,11 @@ export const importAiReceipt = async (
   },
   deps: ImportDeps,
 ) => {
+  // A reading with no items is a photo that hides them: importing it adds an empty receipt.
+  if (!file.reading.items.length) return "noItems";
+
   const redeemed = await deps.InvoicesRepository.getInvoice(accessKey);
+  let owner = panelistId;
 
   if (redeemed) {
     const items = await deps.PanelistsRepository.listInvoiceItems({
@@ -121,11 +125,17 @@ export const importAiReceipt = async (
       accessKey,
     });
 
-    if (items.every(({ category }) => category)) return "skipped";
+    // Redeemed with no items (an empty SEFAZ answer): the reading fills it, same owner.
+    if (items.length) {
+      if (items.every(({ category }) => category)) return "skipped";
 
-    await deps.classify({ panelistId: redeemed.panelistId, accessKey });
+      await deps.classify({ panelistId: redeemed.panelistId, accessKey });
 
-    return "classified";
+      return "classified";
+    }
+
+    await deps.InvoicesRepository.deleteInvoice(accessKey);
+    owner = redeemed.panelistId;
   }
 
   const invoice = toNormalizedInvoice(accessKey, file.reading);
@@ -137,15 +147,15 @@ export const importAiReceipt = async (
   });
 
   await deps.InvoicesRepository.redeem({
-    panelistId,
+    panelistId: owner,
     accessKey,
     aiReading: { image, confidence: file.confidence?.score ?? null, invoice },
     items: toRedeemedItems(invoice),
   });
 
-  await deps.classify({ panelistId, accessKey });
+  await deps.classify({ panelistId: owner, accessKey });
 
-  return "imported";
+  return redeemed ? "refilled" : "imported";
 };
 
 // Receipts with a valid printed key that SEFAZ (Infosimples) could not answer: redeemed from
@@ -173,8 +183,10 @@ export const importAiReceipts = async (triageDir: string) => {
 
   const result = {
     imported: [] as string[],
+    refilled: [] as string[],
     classified: [] as string[],
     skipped: [] as string[],
+    noItems: [] as string[],
     conflicts: [] as { image: string; printedKey: string; error: string }[],
   };
 
@@ -209,8 +221,10 @@ export const importAiReceipts = async (triageDir: string) => {
 
   return {
     imported: result.imported.length,
+    refilled: result.refilled,
     classified: result.classified,
     skipped: result.skipped,
+    noItems: result.noItems,
     conflicts: result.conflicts,
   };
 };

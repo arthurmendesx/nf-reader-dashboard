@@ -1,45 +1,44 @@
-import { money, sum } from "../../api";
-import { type Bucket, type SearchLine, countDistinct } from "../../analytics";
+import { money } from "../../api";
+import type { Bucket, QueryResponse } from "../../analytics";
 
 import { BUCKETS } from "./config";
 
+type BucketTotals = QueryResponse<"searchLines">["buckets"];
+
 // One card per bucket, each with its own base: lines, receipts, stores and gross value.
-// Gross, because a receipt-level discount cannot be assigned to any line.
+// Gross, because a receipt-level discount cannot be assigned to any line. The API counts
+// every match, not only the lines of the current page.
 export const BucketCards = ({
-  lines,
+  buckets,
   selected,
+  isDisabled,
   onSelect,
 }: {
-  lines: SearchLine[];
+  buckets: BucketTotals;
   selected: Bucket | null;
+  isDisabled: boolean;
   onSelect: (bucket: Bucket | null) => void;
 }) => {
-  const buckets = (Object.keys(BUCKETS) as Bucket[]).filter((bucket) =>
-    lines.some((line) => line.bucket === bucket),
-  );
-
   if (!buckets.length) return <p className="muted">Nenhuma linha encontrada.</p>;
 
   return (
     <div className="bucket-cards">
-      {buckets.map((bucket) => {
-        const bucketLines = lines.filter((line) => line.bucket === bucket);
+      {buckets.map(({ bucket, lines, receipts, stores, ufs, spend }) => {
         const { label, hint, className } = BUCKETS[bucket];
 
         return (
           <button
             key={bucket}
             className={`bucket-card ${selected === bucket ? "selected" : ""}`}
+            disabled={isDisabled}
             onClick={() => onSelect(selected === bucket ? null : bucket)}
           >
             <span className={`badge ${className}`}>{label}</span>
-            <strong>{bucketLines.length} linhas</strong>
+            <strong>{lines} linhas</strong>
             <span>
-              em {countDistinct(bucketLines, ({ access_key }) => access_key)} notas ·{" "}
-              {countDistinct(bucketLines, ({ issuer_cnpj }) => issuer_cnpj)} lojas ·{" "}
-              {countDistinct(bucketLines, ({ store_uf }) => store_uf)} UFs
+              em {receipts} notas · {stores} lojas · {ufs} UFs
             </span>
-            <span>{money(sum(bucketLines, ({ line_total }) => line_total ?? 0))} valor bruto das linhas</span>
+            <span>{money(spend)} valor bruto das linhas</span>
             <span className="muted">{hint}</span>
           </button>
         );

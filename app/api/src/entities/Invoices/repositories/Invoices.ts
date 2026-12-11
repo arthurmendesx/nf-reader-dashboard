@@ -39,6 +39,20 @@ export class InvoicesRepository {
     });
   }
 
+  // `redeemedAt` rebuilds the byPanelist range key: an update only indexes what it receives.
+  async setOwner({
+    accessKey,
+    panelistId,
+    redeemedAt,
+  }: Omit<Invoice, "aiReading">) {
+    await this.db.update({ accessKey, values: { panelistId, redeemedAt } });
+  }
+
+  // Only for an invoice redeemed with no items, so it can be redeemed again from a reading.
+  async deleteInvoice(accessKey: string) {
+    await this.db.delete({ accessKey });
+  }
+
   // Throws TransactionCanceledException when any panelist already redeemed the access key.
   async redeem({ panelistId, accessKey, aiReading, items }: RedeemParams) {
     if (items.length > MAX_ITEMS)

@@ -28,6 +28,10 @@ export class SubmissionsRepository {
     return this.db.list({ limit, retrieveOrder: "DESC" });
   }
 
+  listSubmissions() {
+    return this.db.listAll();
+  }
+
   getSubmission(id: string) {
     return this.db.get({ id });
   }

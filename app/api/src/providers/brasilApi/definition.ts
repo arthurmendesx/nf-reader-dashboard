@@ -11,7 +11,7 @@ export type BrasilApiOptions = {
 export type BrasilApiLookup = { info: BrasilApi; fromCache: boolean };
 
 export interface IBrasilApiProvider {
-  // cache only, never the network (used by --dry-run)
+  // cache only, never the network (used by --dryRun)
   getCached(cnpj: string): Promise<BrasilApi | null>;
 
   // never blocks the invoice: network failure or persistent 429 become a status and the flow goes on

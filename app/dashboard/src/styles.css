@@ -169,3 +169,6 @@ td.bar-cell .bar-track { display: block; }
 @media (max-width: 900px) {
   .explorer-split { grid-template-columns: 1fr; }
 }
+
+/* An answer kept on screen while the next one loads: visible, but not clickable. */
+.is-loading { opacity: 0.55; pointer-events: none; }

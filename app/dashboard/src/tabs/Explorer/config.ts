@@ -1,13 +1,16 @@
 import { money } from "../../api";
-import { type Bucket, type FilterKind, type SearchLine, date } from "../../analytics";
+import { type Bucket, type QueryParams, type SearchLine, date } from "../../analytics";
 
-export type Search = Partial<Record<FilterKind | "q" | "from" | "to", string>>;
+// The form's own fields; bucket and page are chosen below it.
+export type Search = Omit<QueryParams<"searchLines">, "bucket" | "offset" | "limit">;
 
-export const FILTERS: { kind: FilterKind; label: string }[] = [
+export const PAGE_SIZE = 100;
+
+export const FILTERS: { kind: "segment" | "groupKey" | "brand" | "storeUf"; label: string }[] = [
   { kind: "segment", label: "Segmento" },
-  { kind: "category", label: "Categoria" },
+  { kind: "groupKey", label: "Categoria" },
   { kind: "brand", label: "Marca" },
-  { kind: "uf", label: "UF da loja" },
+  { kind: "storeUf", label: "UF da loja" },
 ];
 
 export const BUCKETS: Record<Bucket, { label: string; hint: string; className: string }> = {
@@ -33,17 +36,17 @@ export const COLUMNS: { label: string; value: (line: SearchLine) => string; isNu
   { label: "Descrição na nota", value: ({ description }) => description ?? "—" },
   { label: "Marca", value: ({ brand }) => brand ?? "—" },
   { label: "Categoria", value: ({ category }) => category ?? "—" },
-  { label: "Loja", value: ({ issuer_name }) => issuer_name ?? "—" },
+  { label: "Loja", value: ({ issuerName }) => issuerName ?? "—" },
   {
     label: "Local",
-    value: ({ store_city, store_uf }) => [store_city, store_uf].filter(Boolean).join(" · "),
+    value: ({ storeCity, storeUf }) => [storeCity, storeUf].filter(Boolean).join(" · "),
   },
-  { label: "Emissão", value: ({ issued_on }) => date(issued_on) },
+  { label: "Emissão", value: ({ issuedOn }) => date(issuedOn) },
   {
     label: "Qtd",
     value: ({ quantity, unit }) => `${quantity ?? "—"} ${unit ?? ""}`,
     isNumber: true,
   },
-  { label: "Preço unit.", value: ({ unit_price }) => money(unit_price), isNumber: true },
-  { label: "Total", value: ({ line_total }) => money(line_total), isNumber: true },
+  { label: "Preço unit.", value: ({ unitPrice }) => money(unitPrice), isNumber: true },
+  { label: "Total", value: ({ lineTotal }) => money(lineTotal), isNumber: true },
 ];
