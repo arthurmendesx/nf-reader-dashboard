@@ -480,7 +480,14 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
     - most "fora do mapa" items got a fitting category (pinça → maquiagemEUnhas, ralador → utilidadesDomesticas). Keychains went to `vestuario`, which is debatable.
   - The prompt is about 3.5k input tokens per item.
   - The rebuild gives the same grouping as before (4,341 approved lines), since no existing product changed.
-- **Not done:** existing products were not reclassified. The 37 lines that are pending, unmapped or without a category still depend on the map.
+- **Reclassified (Arthur):**
+  - The 28 products behind the 33 pending or unmapped lines were reclassified. A backup (`data/backups/…2026-12-14T13-38-41-938Z.json`) was taken first. Each product was deleted, then `classifyInvoice` ran on its 26 receipts, which also copies the result onto their items.
+  - 20 products got a category, e.g. árvore de natal → decoracaoEJardim, gerador solar → construcaoEEletrica, ralador → utilidadesDomesticas.
+  - 8 got `none`: delivery and service fees, "DIVERSOS", "ARTIGOS SECAO R 1,99", a cutter head.
+  - The 4 lines with an empty description have no product to classify.
+- **After the rebuild:** 4,361 of 4,378 lines have a category.
+  - 13 lines still fall outside the list. They are not products: `outros|diversos` 7, `outros|taxas de serviço` 5, `outros|ingredientes extras` 1.
+  - The other 4 lines have no description.
 
 ### 2026-12-14 · Claude · Receipts without items leave the screens (Arthur)
 
