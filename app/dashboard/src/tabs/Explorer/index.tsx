@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { type Bucket, type SearchLine, ask } from "../../analytics";
-import { ErrorBox } from "../../components";
+import { ErrorBox, Pager } from "../../components";
 import { SampleHeader } from "../../SampleHeader";
 import { useDb } from "../../useDb";
 
@@ -9,7 +9,6 @@ import { Basket } from "./Basket";
 import { BucketCards } from "./BucketCards";
 import { Breakdowns } from "./Breakdowns";
 import { LinesTable } from "./LinesTable";
-import { Pager } from "./Pager";
 import { SearchForm } from "./SearchForm";
 import { PAGE_SIZE, type Search } from "./config";
 
@@ -76,6 +75,7 @@ export const ExplorerTab = () => {
                 offset={data.shown.offset}
                 pageSize={PAGE_SIZE}
                 total={data.picked.lines}
+                unit="linhas"
                 isDisabled={isLoading}
                 onChange={turnPage}
               />

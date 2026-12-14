@@ -198,6 +198,19 @@ it("groups a product by the category the classifier picked, with no map entry", 
   expect(unmapped.rows).toEqual([]);
 });
 
+it("lists each product once, searchable by its subcategory, with its category", async () => {
+  const all = await ask("catalogProducts", {});
+  const colas = await ask("catalogProducts", { q: "Colas" });
+
+  expect(all.picked).toEqual({ products: 2, needsReview: 0 });
+  expect(all.byCategory).toEqual([
+    { groupKey: "cat:refrigerantes", label: "Refrigerantes", segment: "bebidas", products: 2 },
+  ]);
+  expect(colas.rows).toEqual([
+    expect.objectContaining({ category: "Refrigerantes", subcategory: "colas", receipts: 1 }),
+  ]);
+});
+
 it("pages the lines while the cards and charts keep counting every match", async () => {
   const first = await ask("searchLines", { limit: 1 });
   const second = await ask("searchLines", { limit: 1, offset: 1 });

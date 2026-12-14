@@ -460,6 +460,32 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-14 · Claude · Catalog: every distinct product, read from the snapshot (Arthur)
+
+- **Problem:** the Catálogo tab read the 100 most recent products from DynamoDB. Its search and its charts only covered those 100, so a product outside that page could not be found.
+- **Its role (Arthur):** every distinct product once, with how the classifier saw it. It is the screen for reviewing the classification. Explorer and Itens comprados show purchase lines instead.
+- **Build:**
+  - The `product` table gets `description`.
+  - A new `v_product` view holds the category rule: the classifier's id first, then the approved map. `v_line` now joins `v_product`, so the rule exists once. The grouping is unchanged: 4,361 approved lines.
+- **New contract query `catalogProducts`** (`catalogProducts.sql`):
+  - Params: `q`, `groupKey`, `segment`, `needsReview`, `limit`, `offset`. The search reads the description, brand, subcategory and category.
+  - Answer:
+    - `picked`: the product count and the count that need review;
+    - `bySegment` and `byCategory`, computed over the search alone so they keep working as navigation;
+    - `bySubcategory`: the top 20 of the chosen category;
+    - one page of `rows`, each with its receipts and lines.
+- **Front `tabs/Catalog/`:**
+  - Files: `index`, `SearchForm`, `ProductsTable`, `Breakdowns`, `config`.
+  - Each product shows as "categoria › subcategoria".
+  - With no category chosen, the side shows segments and the top 15 categories. With one chosen, it shows that category's subcategories.
+  - `Pager` moved to `components.tsx` and is shared with Explorer.
+  - `tabs/Products.tsx` was deleted. The REST `/products` route stays, since Itens comprados still uses it.
+- **Checked:**
+  - 143 tests pass; the dashboard typecheck and build pass.
+  - Real data: 3,767 products in 33 KB; Cabelos has 45 (xampus 19, cremes 17, tinturas 5); a search for "xampu" finds 19; 94 need review.
+  - In the browser: the category filter, the subcategory chart, the search, the review filter and page 101–200.
+- **Note:** the needs-review list now comes from the snapshot. A product classified after the last `analyticsBuild` appears only after the next build.
+
 ### 2026-12-14 · Claude · The classifier picks one of the 62 categories (Arthur)
 
 - **Problem:** the classifier only knew the raw labels, so every batch could create a label outside the map. That label stayed "fora do mapa" until someone ran propose, review and publish.

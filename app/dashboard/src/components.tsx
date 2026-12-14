@@ -67,3 +67,38 @@ export const Toggle = ({
     {label}
   </label>
 );
+
+// Previous / next over a paged table; the totals above it never change by page.
+export const Pager = ({
+  offset,
+  pageSize,
+  total,
+  unit,
+  isDisabled,
+  onChange,
+}: {
+  offset: number;
+  pageSize: number;
+  total: number;
+  unit: string;
+  isDisabled: boolean;
+  onChange: (offset: number) => void;
+}) => {
+  if (total <= pageSize) return null;
+
+  const last = Math.min(offset + pageSize, total);
+
+  return (
+    <nav className="toolbar" aria-label={`Páginas de ${unit}`}>
+      <button disabled={isDisabled || offset === 0} onClick={() => onChange(offset - pageSize)}>
+        ← Anteriores
+      </button>
+      <span className="muted">
+        {offset + 1}–{last} de {total} {unit}
+      </span>
+      <button disabled={isDisabled || last >= total} onClick={() => onChange(offset + pageSize)}>
+        Próximas →
+      </button>
+    </nav>
+  );
+};

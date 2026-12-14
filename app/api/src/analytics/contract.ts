@@ -168,6 +168,52 @@ export const QUERY_CONTRACT = {
     }),
   },
 
+  // The catalog: every distinct product once, with how the classifier saw it. The counts
+  // come computed over every match; `rows` is one page.
+  catalogProducts: {
+    params: z.object({
+      q: z.string().trim().max(100).optional(),
+      groupKey: groupKey.optional(),
+      segment: z.string().min(1).optional(),
+      needsReview: z.boolean().default(false),
+      limit: z.number().int().min(1).max(500).default(100),
+      offset: z.number().int().min(0).default(0),
+    }),
+    response: envelope(
+      z.object({
+        cnpjRoot: z.string(),
+        code: z.string(),
+        description: z.string().nullable(),
+        brand: z.string().nullable(),
+        groupKey: groupKey.nullable(),
+        category: z.string().nullable(),
+        subcategory: z.string().nullable(),
+        segment: z.string().nullable(),
+        confidence: z.number().nullable(),
+        needsReview: z.boolean(),
+        receipts: count,
+        lines: count,
+      }),
+    ).extend({
+      // The chosen category (or all): how many products the pages hold.
+      picked: z.object({ products: count, needsReview: count }),
+      // Over the search alone, so they keep working as navigation once a category is chosen.
+      bySegment: z.array(z.object({ segment: z.string().nullable(), products: count })),
+      byCategory: z.array(
+        z.object({
+          groupKey: groupKey.nullable(),
+          label: z.string().nullable(),
+          segment: z.string().nullable(),
+          products: count,
+        }),
+      ),
+      // Over the chosen category: its subcategories, top 20.
+      bySubcategory: z.array(
+        z.object({ subcategory: z.string().nullable(), products: count }),
+      ),
+    }),
+  },
+
   // Filter and period options, so nothing is hardcoded in the front.
   filterOptions: {
     params: z.object({}),

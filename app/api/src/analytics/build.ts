@@ -106,6 +106,7 @@ const TABLES = {
   product: {
     cnpj_root: "VARCHAR",
     product_code: "VARCHAR",
+    description: "VARCHAR",
     brand: "VARCHAR",
     category_id: "VARCHAR",
     category: "VARCHAR",
@@ -157,20 +158,13 @@ const toEan = (value: string | null) =>
   value && /^\d{8}$|^\d{12,14}$/.test(value) ? value : null;
 
 const VIEWS = `
-  CREATE VIEW v_line AS
+  -- One row per product, with the category the dashboard groups it by: the one the classifier
+  -- picked from the closed list or, for a product classified before the list (or with
+  -- nothing fitting), the approved map of its raw label. A proposed, pending or unmapped raw
+  -- label keeps its own segment and name, with no id, so it stays visible and countable.
+  CREATE VIEW v_product AS
   SELECT
-    l.*,
-    r.panelist_id, r.issued_on, r.key_month, r.issuer_cnpj, r.issuer_name,
-    r.store_uf, r.store_city, r.city_source, r.store_cnae, r.receipt_paid,
-    r.source, r.ai_confidence,
-    p.brand, p.category, p.segment, p.confidence, p.needs_review,
-    p.category_id AS classified_category_id,
-    upper(strip_accents(coalesce(l.description, ''))) AS description_norm,
-    upper(strip_accents(coalesce(p.brand, ''))) AS brand_norm,
-    -- The dashboard groups by the category of the closed list: the one the classifier picked,
-    -- or, for a product classified before the list (or with nothing fitting), the approved map
-    -- of its raw label. A proposed, pending or unmapped raw label keeps its own segment and
-    -- name, with no id, so it stays visible and countable.
+    p.*,
     CASE
       WHEN c.id IS NOT NULL THEN c.id
       WHEN m.status = 'approved' THEN m.category_id
@@ -195,15 +189,28 @@ const VIEWS = `
       WHEN c.id IS NOT NULL THEN 'cat:' || c.id
       WHEN m.status = 'approved' THEN 'cat:' || m.category_id
       WHEN p.category IS NOT NULL THEN 'raw:' || coalesce(p.segment, '') || '|' || p.category
-      ELSE 'none'
     END AS group_key
-  FROM receipt_line l
-  JOIN receipt r USING (access_key)
-  LEFT JOIN product p
-    ON p.cnpj_root = substr(l.access_key, 7, 8) AND p.product_code = l.product_code
+  FROM product p
   LEFT JOIN catalog_category c ON c.id = p.category_id
   LEFT JOIN category_mapping m
     ON m.raw_segment = p.segment AND m.raw_category = p.category;
+
+  CREATE VIEW v_line AS
+  SELECT
+    l.*,
+    r.panelist_id, r.issued_on, r.key_month, r.issuer_cnpj, r.issuer_name,
+    r.store_uf, r.store_city, r.city_source, r.store_cnae, r.receipt_paid,
+    r.source, r.ai_confidence,
+    p.brand, p.category, p.segment, p.confidence, p.needs_review,
+    p.category_id AS classified_category_id,
+    upper(strip_accents(coalesce(l.description, ''))) AS description_norm,
+    upper(strip_accents(coalesce(p.brand, ''))) AS brand_norm,
+    p.mapped_category_id, p.mapped_category, p.mapped_segment, p.mapping_status,
+    coalesce(p.group_key, 'none') AS group_key
+  FROM receipt_line l
+  JOIN receipt r USING (access_key)
+  LEFT JOIN v_product p
+    ON p.cnpj_root = substr(l.access_key, 7, 8) AND p.product_code = l.product_code;
 
   -- R: the receipts a selection keeps, each with its owner's profile (NULL without one).
   -- An audience filter only keeps owners whose profile matches it.
@@ -424,6 +431,7 @@ export const buildAnalytics = async ({
     rows.product.push({
       cnpj_root: product.cnpjRoot,
       product_code: product.code,
+      description: product.description,
       brand: product.brand,
       category_id: product.categoryId ?? null,
       category: product.category,

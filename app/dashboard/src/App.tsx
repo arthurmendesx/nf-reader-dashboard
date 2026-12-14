@@ -1,11 +1,11 @@
 import { useState } from "react";
 
 import "./shell.css";
+import { CatalogTab } from "./tabs/Catalog";
 import { CategoriesTab } from "./tabs/Categories";
 import { ExplorerTab } from "./tabs/Explorer";
 import { InvoicesTab } from "./tabs/Invoices";
 import { ItemsTab } from "./tabs/Items";
-import { ProductsTab } from "./tabs/Products";
 import { SubmissionsTab } from "./tabs/Submissions";
 
 const TABS = {
@@ -13,7 +13,7 @@ const TABS = {
   categories: { label: "Categorias", Component: CategoriesTab },
   submissions: { label: "Envios", Component: SubmissionsTab },
   items: { label: "Itens comprados", Component: ItemsTab },
-  products: { label: "Catálogo", Component: ProductsTab },
+  products: { label: "Catálogo", Component: CatalogTab },
   invoices: { label: "Notas resgatadas", Component: InvoicesTab },
 };
 
