@@ -23,17 +23,18 @@ const params: ClassifyParams = {
     { id: "refrigerantes", label: "Refrigerantes", segment: "bebidas", raw: ["bebidas|refrigerantes"] },
     { id: "detergentes", label: "Detergentes", segment: "limpeza", raw: ["limpeza|detergentes"] },
   ],
-  subcategories: ["colas", "detergentes"],
+  subcategories: ["refrigerantes", "detergentes", "colas"],
   isClosed: true,
 };
 
 describe("classifier prompt", () => {
-  it("lists the closed categories, the subcategories and the neighbours", () => {
+  it("lists each subcategory once: under its category, or with the others", () => {
     const prompt = buildUserPrompt(params);
 
     expect(prompt).toContain('Item to classify: "REFRIG X 2L"');
-    expect(prompt).toContain("- refrigerantes | Refrigerantes | bebidas | refrigerantes");
-    expect(prompt).toContain("- detergentes");
+    expect(prompt).toContain("- refrigerantes (bebidas): refrigerantes");
+    expect(prompt).toContain("- detergentes (limpeza): detergentes");
+    expect(prompt).toContain("Other existing subcategories: colas");
     expect(prompt).toContain(
       '- "REFRIG X 350ML" -> brand: x, categoryId: refrigerantes, subcategory: colas (similarity 0.91)',
     );
@@ -47,7 +48,8 @@ describe("classifier prompt", () => {
     });
 
     expect(prompt).toContain("categoryId: (not set)");
-    expect(prompt).toContain("(none yet)");
+    expect(prompt).toContain("- refrigerantes (bebidas)\n");
+    expect(prompt).toContain("Other existing subcategories: (none)");
     expect(buildUserPrompt({ ...params, neighbours: [] })).toContain("(none)");
   });
 
@@ -68,7 +70,7 @@ describe("classifier output schema", () => {
   it("restricts the subcategory to the list in the closed run", () => {
     expect(buildJsonSchema(params).properties.subcategory).toEqual({
       type: "string",
-      enum: ["colas", "detergentes"],
+      enum: ["refrigerantes", "detergentes", "colas"],
     });
   });
 

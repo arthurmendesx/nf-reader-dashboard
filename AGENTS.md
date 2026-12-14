@@ -460,6 +460,24 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-14 · Claude · Classifier prompt trimmed (Arthur)
+
+- **Where the size came from:** the category examples (3.0k characters) and the separate list of every existing subcategory (3.2k) repeated most labels. The readable label also repeated each id.
+- **Now:** one list. Each line is `- id (segment): subcategories it already holds`, followed by "Other existing subcategories" for labels no category covers. Each label appears once. The closed run still enforces the full subcategory enum.
+- **Size:** 11.0k → 6.8k characters (−38%). The prompt before the closed list was 5.5k.
+- **Same-sample comparison:**
+  - 40 known products: one per category, with no classifier id, expected = the reviewed map. Real model, nothing saved.
+
+    | Prompt | Category | Subcategory | Brand | Input tokens / product |
+    |---|---|---|---|---|
+    | Full | 38 | 34 | 36 | 3,589 |
+    | Trimmed | 37 | 34 | 33 | 2,316 (−35%) |
+
+  - The only category difference: "PEDRA SANIT POLITRIZ". The map says `desinfeccao`, the trimmed prompt `odorizadores`, which is defensible.
+  - Both prompts disagree with the map on "TIXAN" (laundry powder, mapped to `louca`) and on grilled chicken (`congeladosEProntos`). Those look like map issues.
+  - The brand gap (3 of 40) is within run-to-run noise at this size. It is not a real accuracy measure; that still needs `gabarito.json`.
+- **Checked:** 147 tests pass.
+
 ### 2026-12-14 · Claude · Codex review of the closed classifier: correction and mismatch flag (Arthur)
 
 - **Codex review** of `ca3a271`/`722997e`/`ac63888`: approved. Its open points and where each stands:

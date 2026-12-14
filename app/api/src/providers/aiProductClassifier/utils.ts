@@ -22,12 +22,12 @@ BRAND rules:
 - When torn between two brands, pick the most likely one and lower the confidence.
 
 CATEGORY rules:
-- categoryId: the id of the category in the closed list where a person browsing would look for this item. Each line shows id | label | segment | labels it covers.
+- categoryId: the id of the category in the closed list where a person browsing would look for this item. Each line shows the id, its segment and the subcategories already in it.
 - categoryId "${NO_CATEGORY}" only when no category of the list fits, or the description does not say what the product is. Never invent an id.
 
 SUBCATEGORY rules:
 - The finer product type inside the category (e.g. "xampus" inside hair care), lowercase, in Portuguese.
-- Use exactly one name from the list of existing subcategories, with the same spelling.
+- Use exactly one existing subcategory (after each category, or in the list of others), with the same spelling.
 - {{SUBCATEGORY_RULE}}
 
 Similar items already classified:
@@ -47,13 +47,24 @@ const OPEN_RULE =
 export const buildSystemPrompt = (isClosed: boolean) =>
   SYSTEM_PROMPT.replace("{{SUBCATEGORY_RULE}}", isClosed ? CLOSED_RULE : OPEN_RULE);
 
-const toCatalogLines = (catalog: readonly CatalogCategory[]) =>
-  catalog
-    .map(
-      ({ id, label, segment, raw }) =>
-        `- ${id} | ${label} | ${segment} | ${raw.map((pair) => pair.split("|")[1]).join(", ")}`,
-    )
-    .join("\n");
+const labelOf = (pair: string) => pair.split("|")[1];
+
+// Each existing subcategory is listed once: under the category that covers it, or with the
+// others. Two separate lists (category examples and every label) repeated most labels.
+const toCatalogLines = (catalog: readonly CatalogCategory[], subcategories: string[]) => {
+  const existing = new Set(subcategories);
+  const covered = new Set(catalog.flatMap(({ raw }) => raw.map(labelOf)));
+
+  const categoryLines = catalog.map(({ id, segment, raw }) => {
+    const labels = [...new Set(raw.map(labelOf))].filter((label) => existing.has(label));
+
+    return `- ${id} (${segment})${labels.length ? `: ${labels.join(", ")}` : ""}`;
+  });
+
+  const others = subcategories.filter((label) => !covered.has(label));
+
+  return { categoryLines: categoryLines.join("\n"), others };
+};
 
 export const buildUserPrompt = ({
   description,
@@ -61,9 +72,7 @@ export const buildUserPrompt = ({
   catalog,
   subcategories,
 }: ClassifyParams) => {
-  const subcategoryLines = subcategories.length
-    ? subcategories.map((subcategory) => `- ${subcategory}`).join("\n")
-    : "(none yet)";
+  const { categoryLines, others } = toCatalogLines(catalog, subcategories);
 
   const neighbourLines = neighbours.length
     ? neighbours
@@ -76,11 +85,10 @@ export const buildUserPrompt = ({
 
   return `Item to classify: "${description}"
 
-Category list (id | label | segment | labels it covers):
-${toCatalogLines(catalog)}
+Category list (id (segment): existing subcategories):
+${categoryLines}
 
-Existing subcategories:
-${subcategoryLines}
+Other existing subcategories: ${others.length ? others.join(", ") : "(none)"}
 
 Similar items already classified:
 ${neighbourLines}`;
