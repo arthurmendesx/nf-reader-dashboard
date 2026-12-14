@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type Bucket, type SearchLine, ask, excludedReceiptsLabel } from "../../analytics";
+import { type Bucket, type SearchLine, ask } from "../../analytics";
 import { ErrorBox } from "../../components";
 import { SampleHeader } from "../../SampleHeader";
 import { useDb } from "../../useDb";
@@ -59,7 +59,7 @@ export const ExplorerTab = () => {
           but dimmed and closed to clicks and keys until the new one arrives. */}
       {data && (
         <div className={isLoading ? "stack is-loading" : "stack"} aria-busy={isLoading}>
-          <p className="muted">Notas no recorte: {data.base.receipts} · Com itens correspondentes: {data.matchedReceipts}{excludedReceiptsLabel(data.base.noItemsExcluded)}</p>
+          <p className="muted">Notas no recorte: {data.base.receipts} · Com itens correspondentes: {data.matchedReceipts}</p>
           <BucketCards
             buckets={data.buckets}
             selected={data.shown.bucket ?? null}

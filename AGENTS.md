@@ -460,6 +460,11 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-14 · Claude · Receipts without items leave the screens (Arthur)
+
+- `sample.sql` (the header) counts only receipts with at least one line, as the base does: the header and the charts now show the same 420.
+- The "N notas sem itens fora da base" label was removed from Explorer and Categories (`excludedReceiptsLabel` deleted). `base.noItemsExcluded` stays in the contract for audits; no screen shows it.
+
 ### 2026-12-11 · Claude · New Infosimples token: pending keys resubmitted
 
 - **Before:** 46 keys had no receipt. 20 had hit 603 (all SP), 14 had a 600, and 12 had other codes (612, 615, 608, 620, fetch failed). The other 12 were not resubmitted.

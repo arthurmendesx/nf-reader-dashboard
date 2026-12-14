@@ -1,5 +1,5 @@
--- Sample header: what the snapshot covers, shown on every screen. Receipt facts come from
--- `receipt`, so a receipt without lines still counts; item facts come from `receipt_line`.
+-- Sample header: what the snapshot covers, shown on every screen. A receipt without lines
+-- is left out, as in the analytics base, so the header and the charts count the same receipts.
 WITH receipts AS (
   SELECT
     count(*)::INTEGER AS receipts,
@@ -9,7 +9,8 @@ WITH receipts AS (
     count(DISTINCT store_uf)::INTEGER AS states,
     min(issued_on) AS first_issued_on,
     max(issued_on) AS last_issued_on
-  FROM receipt
+  FROM receipt r
+  WHERE EXISTS (SELECT 1 FROM receipt_line l WHERE l.access_key = r.access_key)
 ),
 
 lines AS (
