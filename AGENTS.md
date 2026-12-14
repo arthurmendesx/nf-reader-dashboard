@@ -460,6 +460,27 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-14 · Claude · Codex review of the closed classifier: correction and mismatch flag (Arthur)
+
+- **Codex review** of `ca3a271`/`722997e`/`ac63888`: approved. Its open points and where each stands:
+  - **Cost:** measured. The new prompt is 2.0× the old one in characters (11.0k vs 5.5k, with the same 213 labels), so roughly 1.75k → 3.5k input tokens per new product. The bulk is the example labels of each category. Can be trimmed later.
+  - **Accuracy:** not measured yet. `ragEval` needs `gabarito.json`, which is not on this machine. The 99.61% is **coverage**, not accuracy.
+  - **Mismatch:** done (below).
+  - **Manual correction:** done (below).
+  - **Review vs approved:** not done. `mapping_status = 'approved'` means the category is settled, not that it is right. Separating coverage from confidence in the indicators is still pending.
+  - **Itens comprados:** the labels are fixed (below). A filter by the 62 categories there is postponed: it would need the id on each purchased item and its index.
+- **Mismatch flag:** `isLabelOfAnotherCategory` in `categoryCatalog.ts`. A label the closed list places only in other categories turns on `needsReview` in `classifyItems` (`labelMismatch` in the summary). It never corrects anything.
+  - Known limit: only the label is compared, so a homonym across segments flags too ("colas" is glue in `casa`). The cost is one extra review.
+- **Manual correction:** `pnpm pipeline productSet --product <cnpjRoot#code> --to <categoryId|none> [--subcategory <label>]` (`rag/correctProduct.ts`).
+  - It sets the id, the segment taken from the list, and the label, and clears `needsReview`.
+  - It copies the label and segment onto that product's purchased items.
+  - The product's id keeps winning over the map, so the correction sticks.
+- **Itens comprados:** the label `Product.category` is shown as "subcategoria". The options still come from the recent `/products`.
+- **Applied:**
+  - The check over the 19 products with an id found one mismatch: ESPONJA BANHO, `cuidadosComAPele › esponjas` (the catalog puts "esponjas" in `louca`).
+  - It was corrected with `productSet` to `cuidadosComAPele › esponjas de banho`; 1 item updated. Backup taken first: `data/backups/…2026-12-14T14-22-58-873Z.json`. The rebuild shows it in the Catálogo.
+- **Checked:** 147 tests pass (new `test/correctProduct.test.ts`, plus a mismatch test in `rag.test.ts`); the dashboard typecheck passes.
+
 ### 2026-12-14 · Claude · Catalog: every distinct product, read from the snapshot (Arthur)
 
 - **Problem:** the Catálogo tab read the 100 most recent products from DynamoDB. Its search and its charts only covered those 100, so a product outside that page could not be found.

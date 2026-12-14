@@ -6,7 +6,7 @@ import {
   REVIEW_THRESHOLD,
 } from "../config.js";
 
-import { CATEGORY_CATALOG } from "../analytics/categoryCatalog.js";
+import { CATEGORY_CATALOG, isLabelOfAnotherCategory } from "../analytics/categoryCatalog.js";
 import type { PanelistsRepository } from "../entities/Panelists/repositories/index.js";
 import type { PurchasedItem } from "../entities/Panelists/index.js";
 import type { ProductsRepository } from "../entities/Products/repositories/index.js";
@@ -129,6 +129,7 @@ export const classifyItems = async (
     withNeighbours: 0,
     withoutNeighbours: 0,
     needsReview: 0,
+    labelMismatch: 0,
     failed: 0,
 
     embeddingTokens: 0,
@@ -202,7 +203,8 @@ export const classifyItems = async (
       const { brand, categoryId, subcategory, confidence } = classification;
       const category = CATEGORY_CATALOG.find(({ id }) => id === categoryId);
 
-      const needsReview = confidence < REVIEW_THRESHOLD;
+      const isMismatch = Boolean(categoryId && isLabelOfAnotherCategory(categoryId, subcategory));
+      const needsReview = confidence < REVIEW_THRESHOLD || isMismatch;
 
       // Vector first: a product saved without its vector would never be anyone's neighbour.
       await vectorStore.upsert(product.id, vector);
@@ -222,12 +224,13 @@ export const classifyItems = async (
       subcategories.add(subcategory);
 
       log?.(
-        `  ${product.description.padEnd(40)} -> ${brand ?? "(no brand)"} | ${categoryId ?? "(no category)"} › ${subcategory} | ${confidence}${needsReview ? " REVIEW" : ""} | ${neighbours.length} neighbours`,
+        `  ${product.description.padEnd(40)} -> ${brand ?? "(no brand)"} | ${categoryId ?? "(no category)"} › ${subcategory} | ${confidence}${needsReview ? " REVIEW" : ""}${isMismatch ? " MISMATCH" : ""} | ${neighbours.length} neighbours`,
       );
 
       summary.classified++;
       summary[neighbours.length ? "withNeighbours" : "withoutNeighbours"]++;
       if (needsReview) summary.needsReview++;
+      if (isMismatch) summary.labelMismatch++;
 
       summary.inputTokens += inputTokens;
       summary.outputTokens += outputTokens;

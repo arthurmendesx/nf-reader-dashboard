@@ -575,3 +575,16 @@ export const UNMAPPABLE_RAW = [
   "casa|artigos diversos",
   "outros|artigos diversos",
 ];
+
+// True when the label is one the list already places in another category, and never in the
+// chosen one (e.g. a product picked as hair care with the label "detergentes"). It flags the
+// product for review and corrects nothing: an ambiguous label ("esponjas", bath or dish) can
+// be right in either category. The label alone is compared, so a homonym across segments
+// ("colas": glue, not soda) also flags; the cost is one extra review, never a wrong change.
+export const isLabelOfAnotherCategory = (categoryId: string, subcategory: string) => {
+  const covering = CATEGORY_CATALOG.filter(({ raw }) =>
+    raw.some((pair) => pair.split("|")[1] === subcategory),
+  );
+
+  return covering.length > 0 && !covering.some(({ id }) => id === categoryId);
+};

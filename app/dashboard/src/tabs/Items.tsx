@@ -19,7 +19,8 @@ export const ItemsTab = () => {
   const [value, setValue] = useState<string>(SEGMENTS[0]);
   const [panelistId, setPanelistId] = useState("");
 
-  // No key answers "every category": the picker reads them from the catalog.
+  // `category` on an item is the classifier's label, shown as the subcategory. No key answers
+  // "every label": the picker reads them from the recent products.
   const products = useDb(() => api.products(), []);
   const categories = [
     ...new Set((products.data?.items ?? []).map(({ category }) => category)),
@@ -47,7 +48,7 @@ export const ItemsTab = () => {
             onChange={(event) => changeFilter(event.target.value as Filter)}
           >
             <option value="segment">segmento</option>
-            <option value="category">categoria</option>
+            <option value="category">subcategoria</option>
           </select>
         </label>
 
@@ -98,13 +99,13 @@ export const ItemsTab = () => {
           </section>
 
           <section className="panel">
-            <h3>{filter === "category" ? "Por segmento" : "Por categoria"}</h3>
+            <h3>{filter === "category" ? "Por segmento" : "Por subcategoria"}</h3>
             <Bars
               rows={groupCount(
                 items,
                 (item) =>
                   (filter === "category" ? item.segment : item.category) ??
-                  "sem categoria",
+                  (filter === "category" ? "sem segmento" : "sem subcategoria"),
               )}
               label={(count, total) => `${count} · ${money(total)}`}
             />
@@ -122,7 +123,7 @@ export const ItemTable = ({ items }: { items: PurchasedItem[] }) =>
         <tr>
           <th>painelista</th>
           <th>descrição</th>
-          <th>categoria</th>
+          <th>subcategoria</th>
           <th>segmento</th>
           <th>emissão</th>
           <th className="num">total</th>
@@ -134,7 +135,7 @@ export const ItemTable = ({ items }: { items: PurchasedItem[] }) =>
             <td>{item.panelistId}</td>
             <td>{item.description}</td>
             <td>
-              {item.category ?? <span className="muted">sem categoria</span>}
+              {item.category ?? <span className="muted">sem subcategoria</span>}
             </td>
             <td>{item.segment ?? "—"}</td>
             <td>{item.issuedAt?.slice(0, 10)}</td>

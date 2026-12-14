@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { paths } from "./config.js";
 import { buildAnalytics } from "./analytics/build.js";
+import { CATEGORY_IDS, NO_CATEGORY } from "./analytics/categoryCatalog.js";
 import {
   compareCategoryMap,
   draftCategoryMap,
@@ -24,6 +25,7 @@ import { startPoller, startServer } from "./local/index.js";
 import { importLegacy } from "./legacy/importLegacy.js";
 import { type Deps, runBatch } from "./orchestrator/index.js";
 import { runRagClassify, runRagEvaluate, runRagReset } from "./rag/commands.js";
+import { correctProduct } from "./rag/index.js";
 import { importAiReceipts } from "./triage/importAiReceipts.js";
 import { readReceipts } from "./triage/readReceipts.js";
 import { backfillCompanies } from "./seed/companies.js";
@@ -43,6 +45,8 @@ const USAGE = `Usage:
   pnpm pipeline ragClassify [--closed] [--invoices 10] [--limit 10] [--topK 5]
   pnpm pipeline ragEval    # ground truth vs catalog -> out/rag_eval_*.md
   pnpm pipeline ragReset   # deletes every PRODUCT and the vectors file
+  pnpm pipeline productSet --product <cnpjRoot#code> --to <categoryId|none> [--subcategory <label>]
+            # a person's correction: wins over the classifier and leaves the review queue
   pnpm pipeline serve       # HTTP routes + queue poller (LocalStack), for the web camera
   pnpm pipeline companiesBackfill  # COMPANY (BrasilAPI) for every redeemed store
   pnpm pipeline readReceipts --dir <images> --images <list.txt> --out <dir>  # AI transcription for photos without QR
@@ -87,6 +91,8 @@ const { positionals, values } = parseArgs({
     segment: { type: "string" },
     category: { type: "string" },
     to: { type: "string" },
+    product: { type: "string" },
+    subcategory: { type: "string" },
   },
 });
 
@@ -185,6 +191,29 @@ const main = async () => {
       }),
     );
   else if (command === "ragReset") console.log(await runRagReset());
+  else if (command === "productSet") {
+    const [cnpjRoot, code] = values.product?.split("#") ?? [];
+
+    if (!cnpjRoot || !code || !values.to)
+      throw new Error("productSet needs --product <cnpjRoot#code> and --to <categoryId|none>");
+
+    const { ProductsRepository, PanelistsRepository } = inject.provide(
+      "ProductsRepository",
+      "PanelistsRepository",
+    );
+
+    console.log(
+      await correctProduct(
+        {
+          cnpjRoot,
+          code,
+          categoryId: z.enum([...CATEGORY_IDS, NO_CATEGORY]).parse(values.to),
+          subcategory: values.subcategory,
+        },
+        { products: ProductsRepository, panelists: PanelistsRepository },
+      ),
+    );
+  }
   else if (command === "ragEval") {
     const { markdown, file } = await runRagEvaluate();
 
