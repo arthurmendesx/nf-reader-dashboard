@@ -83,8 +83,8 @@ beforeEach(() => {
       classify: vi.fn(async ({ description }: { description: string }) => ({
         classification: {
           brand: description.includes("COCA") ? "coca-cola" : "uno",
-          category: description.includes("COCA") ? "bebidas" : "limpeza",
-          segment: description.includes("COCA") ? ("bebidas" as const) : ("limpeza" as const),
+          categoryId: description.includes("COCA") ? ("refrigerantes" as const) : null,
+          subcategory: description.includes("COCA") ? "colas" : "detergentes",
           confidence: description.includes("REF") ? 0.5 : 0.9,
         },
         inputTokens: 10,
@@ -119,6 +119,21 @@ describe("classifyItems", () => {
     expect(third.neighbours).toEqual([]); // the Coca-Colas score 0 against the detergent
   });
 
+  it("saves the picked category with its segment; with none, the label waits in outros", async () => {
+    await classifyItems({}, deps);
+
+    expect(catalog.get("11111111#1")).toMatchObject({
+      categoryId: "refrigerantes",
+      category: "colas",
+      segment: "bebidas",
+    });
+    expect(catalog.get("22222222#9")).toMatchObject({
+      categoryId: null,
+      category: "detergentes",
+      segment: "outros",
+    });
+  });
+
   it("flags low confidence for review", async () => {
     const summary = await classifyItems({}, deps);
 
@@ -141,12 +156,12 @@ describe("classifyItems", () => {
     expect(deps.classifier.classify).not.toHaveBeenCalled();
   });
 
-  it("passes the closed list and never grows it", async () => {
-    await classifyItems({ closedCategories: ["bebidas", "limpeza"] }, deps);
+  it("passes the closed subcategory list", async () => {
+    await classifyItems({ closedCategories: ["colas", "detergentes"] }, deps);
 
     for (const [params] of deps.classifier.classify.mock.calls) {
       expect(params.isClosed).toBe(true);
-      expect(params.categories).toEqual(["bebidas", "limpeza"]);
+      expect(params.subcategories).toEqual(["colas", "detergentes"]);
     }
   });
 

@@ -86,7 +86,13 @@ beforeAll(async () => {
       receipt("31261112345678000190650010000000031000000031", 900_000_003, "MG"),
     ],
     receipt_line: [line(SP_STORE_KEY), line(BA_STORE_KEY)],
-    product: [product(SP_STORE_KEY), product(BA_STORE_KEY)],
+    // SP: an older product, grouped through the map. BA: the classifier picked the category
+    // itself, and its own label has no map entry.
+    product: [
+      product(SP_STORE_KEY),
+      { ...product(BA_STORE_KEY), category_id: "refrigerantes", category: "colas" },
+    ],
+    catalog_category: [{ id: "refrigerantes", label: "Refrigerantes", segment: "bebidas" }],
     category_mapping: [
       {
         raw_segment: "bebidas",
@@ -182,6 +188,14 @@ it("matches every eligible receipt in an unfiltered Explorer search", async () =
   expect(base.noItemsExcluded).toBe(1);
   expect(new Set(rows.map(row => row.accessKey)).size).toBe(base.receipts);
   expect(matchedReceipts).toBe(base.receipts);
+});
+
+it("groups a product by the category the classifier picked, with no map entry", async () => {
+  const picked = await ask("searchLines", { groupKey: "cat:refrigerantes" });
+  const unmapped = await ask("searchLines", { groupKey: "raw:bebidas|colas" });
+
+  expect(picked.matchedReceipts).toBe(2);
+  expect(unmapped.rows).toEqual([]);
 });
 
 it("pages the lines while the cards and charts keep counting every match", async () => {

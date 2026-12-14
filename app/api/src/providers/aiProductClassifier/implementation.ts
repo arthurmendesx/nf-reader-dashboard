@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 
+import { NO_CATEGORY } from "../../analytics/categoryCatalog.js";
 import { LLM_CLASSIFIER_MODEL } from "../../config.js";
 
 import type {
@@ -47,15 +48,15 @@ export class AIProductClassifierProvider implements IAIProductClassifierProvider
       },
     });
 
-    const { brand, category, segment, confidence } = outputSchema.parse(
+    const { brand, categoryId, subcategory, confidence } = outputSchema.parse(
       JSON.parse(response.choices[0].message.content ?? "{}"),
     );
 
     return {
       classification: {
         brand: brand?.trim().toLowerCase() || null,
-        category: category.trim(),
-        segment,
+        categoryId: categoryId === NO_CATEGORY ? null : categoryId,
+        subcategory: subcategory.trim(),
         confidence,
       },
 

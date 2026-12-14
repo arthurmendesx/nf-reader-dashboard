@@ -6,6 +6,7 @@ import {
   REVIEW_THRESHOLD,
 } from "../config.js";
 
+import { CATEGORY_CATALOG } from "../analytics/categoryCatalog.js";
 import type { PanelistsRepository } from "../entities/Panelists/repositories/index.js";
 import type { PurchasedItem } from "../entities/Panelists/index.js";
 import type { ProductsRepository } from "../entities/Products/repositories/index.js";
@@ -37,7 +38,7 @@ export type RagDeps = {
 };
 
 export type ClassifyOptions = {
-  // given: closed run, the classifier must pick one of these
+  // given: closed run, the classifier must pick one of these subcategories
   closedCategories?: string[];
   limit?: number;
   // only the products of the next N invoices that still have unclassified products
@@ -137,7 +138,7 @@ export const classifyItems = async (
 
   if (!pending.length) return summary;
 
-  const categories = new Set(
+  const subcategories = new Set(
     closedCategories ??
       (await products.listProducts()).map(({ category }) => category),
   );
@@ -180,8 +181,8 @@ export const classifyItems = async (
             {
               description: neighbour.description,
               brand: neighbour.brand,
-              category: neighbour.category,
-              segment: neighbour.segment,
+              categoryId: neighbour.categoryId ?? null,
+              subcategory: neighbour.category,
               score,
             },
           ]
@@ -193,11 +194,15 @@ export const classifyItems = async (
         await classifier.classify({
           description: product.description,
           neighbours,
-          categories: [...categories],
+          catalog: CATEGORY_CATALOG,
+          subcategories: [...subcategories],
           isClosed,
         });
 
-      const needsReview = classification.confidence < REVIEW_THRESHOLD;
+      const { brand, categoryId, subcategory, confidence } = classification;
+      const category = CATEGORY_CATALOG.find(({ id }) => id === categoryId);
+
+      const needsReview = confidence < REVIEW_THRESHOLD;
 
       // Vector first: a product saved without its vector would never be anyone's neighbour.
       await vectorStore.upsert(product.id, vector);
@@ -205,14 +210,19 @@ export const classifyItems = async (
       await products.saveProduct({
         ...product.key,
         description: product.description,
-        ...classification,
+
+        brand,
+        categoryId,
+        category: subcategory,
+        segment: category?.segment ?? "outros",
+        confidence,
         needsReview,
       });
 
-      categories.add(classification.category);
+      subcategories.add(subcategory);
 
       log?.(
-        `  ${product.description.padEnd(40)} -> ${classification.brand ?? "(no brand)"} | ${classification.category} | ${classification.confidence}${needsReview ? " REVIEW" : ""} | ${neighbours.length} neighbours`,
+        `  ${product.description.padEnd(40)} -> ${brand ?? "(no brand)"} | ${categoryId ?? "(no category)"} › ${subcategory} | ${confidence}${needsReview ? " REVIEW" : ""} | ${neighbours.length} neighbours`,
       );
 
       summary.classified++;

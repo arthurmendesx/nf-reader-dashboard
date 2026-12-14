@@ -32,7 +32,8 @@ export const listRawCategories = async () => {
       SELECT segment AS rawSegment, category AS rawCategory,
         count(DISTINCT access_key)::INTEGER AS receipts
       FROM v_line
-      WHERE segment IS NOT NULL AND category IS NOT NULL
+      -- A product whose category the classifier picked from the list needs no map.
+      WHERE segment IS NOT NULL AND category IS NOT NULL AND classified_category_id IS NULL
       GROUP BY ALL
       ORDER BY receipts DESC, rawSegment, rawCategory`);
 

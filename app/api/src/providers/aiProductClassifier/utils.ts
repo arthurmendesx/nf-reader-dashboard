@@ -1,11 +1,15 @@
 import { z } from "zod";
 
-import { PRODUCT_SEGMENTS } from "../../entities/Products/index.js";
+import {
+  type CatalogCategory,
+  CATEGORY_IDS,
+  NO_CATEGORY,
+} from "../../analytics/categoryCatalog.js";
 
 import type { ClassifyParams } from "./definition.js";
 
 // Examples here must never come from the ground truth, or the evaluation measures nothing.
-export const SYSTEM_PROMPT = `You classify line items from Brazilian purchase receipts (NFC-e / CF-e) into a BRAND, a CATEGORY and a SEGMENT.
+export const SYSTEM_PROMPT = `You classify line items from Brazilian purchase receipts (NFC-e / CF-e) into a BRAND, a CATEGORY and a SUBCATEGORY.
 
 About the item description:
 - It is written as the store prints it, in Portuguese: abbreviated, truncated (20 to 40 characters), almost always uppercase, with weight, volume and unit mixed in.
@@ -18,85 +22,94 @@ BRAND rules:
 - When torn between two brands, pick the most likely one and lower the confidence.
 
 CATEGORY rules:
-- Use exactly one name from the list of existing categories, with the same spelling.
-- {{CATEGORY_RULE}}
+- categoryId: the id of the category in the closed list where a person browsing would look for this item. Each line shows id | label | segment | labels it covers.
+- categoryId "${NO_CATEGORY}" only when no category of the list fits, or the description does not say what the product is. Never invent an id.
 
-SEGMENT rules:
-- The broad family the category belongs to, always one of: ${PRODUCT_SEGMENTS.join(", ")}.
-- higiene: personal care and hygiene (toothpaste, deodorant, soap, toilet paper, diapers).
-- limpeza: cleaning the house and clothes (detergent, bleach, fabric softener, trash bags).
-- casa: household items that are neither food nor cleaning (batteries, light bulbs, kitchen utensils).
-- saúde: medicines, vitamins and first aid. pet: pet food and pet care.
-- outros: only when none of the others fits.
-- The same category always gets the same segment.
+SUBCATEGORY rules:
+- The finer product type inside the category (e.g. "xampus" inside hair care), lowercase, in Portuguese.
+- Use exactly one name from the list of existing subcategories, with the same spelling.
+- {{SUBCATEGORY_RULE}}
 
 Similar items already classified:
 - They may be the same product written differently by another store, or just similar products.
 - They are evidence, not the answer: check that brand and product type match the description before reusing them.
 
 Confidence (0 to 1):
-- 0.9 or more: brand and category are clear from the text itself.
+- 0.9 or more: brand, category and subcategory are clear from the text itself.
 - 0.7: an abbreviation had to be interpreted, with good certainty.
 - 0.5 or less: a guess, based only on the similar items or on little information.`;
 
-const CLOSED_RULE = "Never create a new category: pick the closest one in the list.";
+const CLOSED_RULE = "Never create a new subcategory: pick the closest one in the list.";
 
 const OPEN_RULE =
-  "Create a new category (short, lowercase, in Portuguese, plural when it makes sense) only if none in the list fits.";
+  "Create a new subcategory (short, lowercase, in Portuguese, plural when it makes sense) only if none in the list fits.";
 
 export const buildSystemPrompt = (isClosed: boolean) =>
-  SYSTEM_PROMPT.replace("{{CATEGORY_RULE}}", isClosed ? CLOSED_RULE : OPEN_RULE);
+  SYSTEM_PROMPT.replace("{{SUBCATEGORY_RULE}}", isClosed ? CLOSED_RULE : OPEN_RULE);
+
+const toCatalogLines = (catalog: readonly CatalogCategory[]) =>
+  catalog
+    .map(
+      ({ id, label, segment, raw }) =>
+        `- ${id} | ${label} | ${segment} | ${raw.map((pair) => pair.split("|")[1]).join(", ")}`,
+    )
+    .join("\n");
 
 export const buildUserPrompt = ({
   description,
   neighbours,
-  categories,
+  catalog,
+  subcategories,
 }: ClassifyParams) => {
-  const categoryLines = categories.length
-    ? categories.map((category) => `- ${category}`).join("\n")
+  const subcategoryLines = subcategories.length
+    ? subcategories.map((subcategory) => `- ${subcategory}`).join("\n")
     : "(none yet)";
 
   const neighbourLines = neighbours.length
     ? neighbours
         .map(
-          ({ description, brand, category, segment, score }) =>
-            `- "${description}" -> brand: ${brand ?? "null"}, category: ${category}, segment: ${segment} (similarity ${score.toFixed(2)})`,
+          ({ description, brand, categoryId, subcategory, score }) =>
+            `- "${description}" -> brand: ${brand ?? "null"}, categoryId: ${categoryId ?? "(not set)"}, subcategory: ${subcategory} (similarity ${score.toFixed(2)})`,
         )
         .join("\n")
     : "(none)";
 
   return `Item to classify: "${description}"
 
-Existing categories:
-${categoryLines}
+Category list (id | label | segment | labels it covers):
+${toCatalogLines(catalog)}
+
+Existing subcategories:
+${subcategoryLines}
 
 Similar items already classified:
 ${neighbourLines}`;
 };
 
-// Strict JSON schema: in the closed run the enum makes any other category impossible. The
-// segment is always closed.
+// Strict JSON schema: the category is always an id of the list. In the closed run the enum
+// also makes any other subcategory impossible.
 export const buildJsonSchema = ({
   isClosed,
-  categories,
-}: Pick<ClassifyParams, "isClosed" | "categories">) => ({
+  catalog,
+  subcategories,
+}: Pick<ClassifyParams, "isClosed" | "catalog" | "subcategories">) => ({
   type: "object",
   additionalProperties: false,
-  required: ["brand", "category", "segment", "confidence"],
+  required: ["brand", "categoryId", "subcategory", "confidence"],
   properties: {
     brand: { type: ["string", "null"] },
-    category:
-      isClosed && categories.length
-        ? { type: "string", enum: categories }
+    categoryId: { type: "string", enum: [...catalog.map(({ id }) => id), NO_CATEGORY] },
+    subcategory:
+      isClosed && subcategories.length
+        ? { type: "string", enum: subcategories }
         : { type: "string" },
-    segment: { type: "string", enum: PRODUCT_SEGMENTS },
     confidence: { type: "number" },
   },
 });
 
 export const outputSchema = z.object({
   brand: z.string().nullable(),
-  category: z.string().min(1),
-  segment: z.enum(PRODUCT_SEGMENTS),
+  categoryId: z.enum([...CATEGORY_IDS, NO_CATEGORY]),
+  subcategory: z.string().min(1),
   confidence: z.number().min(0).max(1),
 });

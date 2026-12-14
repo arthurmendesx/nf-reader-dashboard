@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { DuckDBInstance } from "@duckdb/node-api";
 
 import { paths } from "../config.js";
+import { CATEGORY_CATALOG } from "./categoryCatalog.js";
 import {
   type Region,
   UFS_BY_REGION,
@@ -106,10 +107,16 @@ const TABLES = {
     cnpj_root: "VARCHAR",
     product_code: "VARCHAR",
     brand: "VARCHAR",
+    category_id: "VARCHAR",
     category: "VARCHAR",
     segment: "VARCHAR",
     confidence: "DOUBLE",
     needs_review: "BOOLEAN",
+  },
+  catalog_category: {
+    id: "VARCHAR",
+    label: "VARCHAR",
+    segment: "VARCHAR",
   },
   category_mapping: {
     raw_segment: "VARCHAR",
@@ -157,16 +164,35 @@ const VIEWS = `
     r.store_uf, r.store_city, r.city_source, r.store_cnae, r.receipt_paid,
     r.source, r.ai_confidence,
     p.brand, p.category, p.segment, p.confidence, p.needs_review,
+    p.category_id AS classified_category_id,
     upper(strip_accents(coalesce(l.description, ''))) AS description_norm,
     upper(strip_accents(coalesce(p.brand, ''))) AS brand_norm,
-    -- The dashboard groups by the approved category. A proposed, pending or unmapped raw label keeps
-    -- its own segment and name, with no id, so it stays visible and countable.
-    CASE WHEN m.status = 'approved' THEN m.category_id END AS mapped_category_id,
-    CASE WHEN m.status = 'approved' THEN m.label ELSE p.category END AS mapped_category,
-    CASE WHEN m.status = 'approved' THEN m.segment ELSE p.segment END AS mapped_segment,
-    CASE WHEN p.category IS NOT NULL THEN coalesce(m.status, 'unmapped') END AS mapping_status,
+    -- The dashboard groups by the category of the closed list: the one the classifier picked,
+    -- or, for a product classified before the list (or with nothing fitting), the approved map
+    -- of its raw label. A proposed, pending or unmapped raw label keeps its own segment and
+    -- name, with no id, so it stays visible and countable.
+    CASE
+      WHEN c.id IS NOT NULL THEN c.id
+      WHEN m.status = 'approved' THEN m.category_id
+    END AS mapped_category_id,
+    CASE
+      WHEN c.id IS NOT NULL THEN c.label
+      WHEN m.status = 'approved' THEN m.label
+      ELSE p.category
+    END AS mapped_category,
+    CASE
+      WHEN c.id IS NOT NULL THEN c.segment
+      WHEN m.status = 'approved' THEN m.segment
+      ELSE p.segment
+    END AS mapped_segment,
+    -- "approved": the category is settled, by the classifier or by the reviewed map.
+    CASE
+      WHEN c.id IS NOT NULL THEN 'approved'
+      WHEN p.category IS NOT NULL THEN coalesce(m.status, 'unmapped')
+    END AS mapping_status,
     -- The drill key of the contract: stable across builds while the map is unchanged.
     CASE
+      WHEN c.id IS NOT NULL THEN 'cat:' || c.id
       WHEN m.status = 'approved' THEN 'cat:' || m.category_id
       WHEN p.category IS NOT NULL THEN 'raw:' || coalesce(p.segment, '') || '|' || p.category
       ELSE 'none'
@@ -175,6 +201,7 @@ const VIEWS = `
   JOIN receipt r USING (access_key)
   LEFT JOIN product p
     ON p.cnpj_root = substr(l.access_key, 7, 8) AND p.product_code = l.product_code
+  LEFT JOIN catalog_category c ON c.id = p.category_id
   LEFT JOIN category_mapping m
     ON m.raw_segment = p.segment AND m.raw_category = p.category;
 
@@ -311,6 +338,11 @@ export const buildAnalytics = async ({
     receipt: [],
     receipt_line: [],
     product: [],
+    catalog_category: CATEGORY_CATALOG.map(({ id, label, segment }) => ({
+      id,
+      label,
+      segment,
+    })),
     category_mapping: mappings.map((mapping) => ({
       raw_segment: mapping.rawSegment,
       raw_category: mapping.rawCategory,
@@ -393,6 +425,7 @@ export const buildAnalytics = async ({
       cnpj_root: product.cnpjRoot,
       product_code: product.code,
       brand: product.brand,
+      category_id: product.categoryId ?? null,
       category: product.category,
       segment: product.segment,
       confidence: product.confidence,

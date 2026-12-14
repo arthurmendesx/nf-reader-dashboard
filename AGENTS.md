@@ -460,6 +460,28 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-14 · Claude · The classifier picks one of the 62 categories (Arthur)
+
+- **Problem:** the classifier only knew the raw labels, so every batch could create a label outside the map. That label stayed "fora do mapa" until someone ran propose, review and publish.
+- **Now:**
+  - **What the model picks** (`providers/aiProductClassifier`):
+    - `categoryId`, always a strict enum of `CATEGORY_CATALOG` plus `"none"`;
+    - `subcategory`, the free label, open or closed as before.
+    - The segment is no longer asked: it is the category's own segment, or `outros` when the answer is `none`.
+  - **The prompt** lists `id | label | segment | labels it covers`. A neighbour shows its `categoryId`, or `(not set)` for products classified before the list.
+  - **`Product.categoryId?`** is absent on old products and null when nothing fit. `Product.category` keeps holding the label, now the subcategory.
+  - **Build:** a `catalog_category` table is added. `v_line` groups by the classifier's id first, then by the approved map. `listRawCategories` skips products that already have an id, so draft, propose and publish only see old or unfitting labels.
+  - `NO_CATEGORY` and `CatalogCategory` moved to `analytics/categoryCatalog.ts`; the mapper re-exports them.
+- **Checked:**
+  - 142 tests pass. New tests cover the strict id enum, the segment derived from the catalog, and the fixture grouping one product by its id with no map entry.
+  - The real model was run on 18 real products, with nothing saved:
+    - the 8 already mapped got the same category;
+    - delivery fees and "DIVERSOS" got `none`;
+    - most "fora do mapa" items got a fitting category (pinça → maquiagemEUnhas, ralador → utilidadesDomesticas). Keychains went to `vestuario`, which is debatable.
+  - The prompt is about 3.5k input tokens per item.
+  - The rebuild gives the same grouping as before (4,341 approved lines), since no existing product changed.
+- **Not done:** existing products were not reclassified. The 37 lines that are pending, unmapped or without a category still depend on the map.
+
 ### 2026-12-14 · Claude · Receipts without items leave the screens (Arthur)
 
 - `sample.sql` (the header) counts only receipts with at least one line, as the base does: the header and the charts now show the same 420.

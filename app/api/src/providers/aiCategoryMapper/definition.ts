@@ -1,3 +1,4 @@
+import type { CatalogCategory } from "../../analytics/categoryCatalog.js";
 import type { CategoryMapping } from "../../entities/Categories/index.js";
 import type { ProductSegment } from "../../entities/Products/index.js";
 
@@ -8,16 +9,7 @@ export type RawCategory = {
   receipts: number;
 };
 
-// No category of the list fits: the pair stays pending for a person to decide.
-export const NO_CATEGORY = "none";
-
-// One category of the approved closed list, with the raw labels it already covers as examples.
-export type CatalogCategory = {
-  id: string;
-  label: string;
-  segment: ProductSegment;
-  raw: readonly string[];
-};
+export { type CatalogCategory, NO_CATEGORY } from "../../analytics/categoryCatalog.js";
 
 export type ProposeParams = {
   rawCategories: RawCategory[];

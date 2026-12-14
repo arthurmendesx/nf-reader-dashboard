@@ -1,3 +1,4 @@
+import type { CategoryId } from "../../../analytics/categoryCatalog.js";
 import { schema } from "../../_database/index.js";
 
 // Closed on purpose: categories are open and fine-grained, segments group them and are an
@@ -23,7 +24,13 @@ export interface Product {
   description: string;
 
   brand: string | null; // produce, bakery and bulk items have none
+
+  // One of the closed list, picked by the classifier. Absent on products classified before
+  // the list existed, and null when nothing fit: both are grouped through the category map.
+  categoryId?: CategoryId | null;
+  // The classifier's own finer label, shown as the subcategory.
   category: string;
+  // The category's segment when there is one; otherwise "outros".
   segment: ProductSegment;
   confidence: number;
   needsReview: boolean;

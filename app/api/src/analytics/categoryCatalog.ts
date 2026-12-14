@@ -1,5 +1,16 @@
 import type { ProductSegment } from "../entities/Products/index.js";
 
+// One category of the closed list, with the raw labels it already covers as examples.
+export type CatalogCategory = {
+  id: string;
+  label: string;
+  segment: ProductSegment;
+  raw: readonly string[];
+};
+
+// No category of the list fits: the classifier and the mapper answer this instead of guessing.
+export const NO_CATEGORY = "none";
+
 // The closed list of categories the dashboard groups by (docs/category-taxonomy.md, approved by
 // Arthur 2026-12-11). `raw` holds the classifier labels (`segment|category`) each category
 // covers today: the draft map is built from it, and the mapper reads it as examples for new
@@ -553,12 +564,7 @@ export const CATEGORY_CATALOG = [
       "saúde|sensores de glicose",
     ],
   },
-] as const satisfies readonly {
-  id: string;
-  label: string;
-  segment: ProductSegment;
-  raw: readonly string[];
-}[];
+] as const satisfies readonly CatalogCategory[];
 
 export type CategoryId = (typeof CATEGORY_CATALOG)[number]["id"];
 
