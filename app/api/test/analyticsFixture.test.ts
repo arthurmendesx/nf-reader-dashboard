@@ -60,11 +60,12 @@ let file: string;
 const ask = async <Id extends QueryId>(
   queryId: Id,
   params: QueryParams<Id>,
+  from = file,
 ) => {
   const { params: paramsSchema, response } = QUERY_CONTRACT[queryId];
 
   return response.parse(
-    await runQuery(queryId, paramsSchema.parse(params), file),
+    await runQuery(queryId, paramsSchema.parse(params), from),
   ) as ReturnType<(typeof QUERY_CONTRACT)[Id]["response"]["parse"]>;
 };
 
@@ -224,4 +225,80 @@ it("pages the lines while the cards and charts keep counting every match", async
     expect(page.buckets).toEqual([expect.objectContaining({ bucket: "all", lines: 2, receipts: 2 })]);
     expect(page.picked.storeUf.map(({ name }) => name).sort()).toEqual(["BA", "SP"]);
   }
+});
+
+describe("brief: the audience behind a purchase rule", () => {
+  it("returns who bought, with the purchases that matched", async () => {
+    const audience = await ask("brief", { groupKey: "cat:refrigerantes", brand: "cola" });
+
+    expect(audience.matching).toEqual({ receipts: 2, buyers: 2 });
+    expect(audience.panelistIds).toEqual([BA_RESIDENT, SP_RESIDENT]);
+    expect(audience.rows[0]).toMatchObject({
+      panelistId: BA_RESIDENT,
+      profile: { residenceUf: "BA", mock: true },
+      receipts: 1,
+      lines: 1,
+      spend: 10,
+      lastPurchaseOn: "2026-11-10",
+      products: ["REFRIGERANTE COLA 2L"],
+    });
+  });
+
+  it("narrows by subcategory, profile and period together", async () => {
+    const colas = { groupKey: "cat:refrigerantes", subcategory: "colas" };
+
+    expect((await ask("brief", colas)).panelistIds).toEqual([SP_RESIDENT]);
+    expect((await ask("brief", { ...colas, region: "Sudeste" })).panelistIds).toEqual([
+      SP_RESIDENT,
+    ]);
+    expect((await ask("brief", { ...colas, region: "Nordeste" })).panelistIds).toEqual([]);
+    expect((await ask("brief", { ...colas, from: "2026-11-11" })).panelistIds).toEqual([]);
+  });
+
+  it("needs one line to meet the whole rule, not two lines of the same receipt", async () => {
+    const mixed = join(dir, "mixed.duckdb");
+    const products = [
+      { code: "P1", brand: "dove", category: "sabonetes" },
+      { code: "P2", brand: "seda", category: "xampus" },
+    ];
+
+    await writeSnapshot(mixed, {
+      receipt: [receipt(SP_STORE_KEY, BA_RESIDENT, "SP")],
+      receipt_line: products.map(({ code }, index) => ({
+        ...line(SP_STORE_KEY),
+        line_no: index + 1,
+        product_code: code,
+      })),
+      product: products.map(({ code, ...labels }) => ({
+        ...product(SP_STORE_KEY),
+        ...labels,
+        product_code: code,
+      })),
+      snapshot: [{ build_id: "mixed", built_at: "2026-12-11T00:00:00Z" }],
+    });
+
+    expect((await ask("brief", { brand: "dove" }, mixed)).panelistIds).toEqual([BA_RESIDENT]);
+    expect(
+      (await ask("brief", { brand: "dove", subcategory: "xampus" }, mixed)).panelistIds,
+    ).toEqual([]);
+  });
+
+  it("pages the rows while the ids keep everyone", async () => {
+    const page = await ask("brief", { limit: 1, offset: 1 });
+
+    expect(page.rows.map(({ panelistId }) => panelistId)).toEqual([SP_RESIDENT]);
+    expect(page.panelistIds).toHaveLength(2);
+  });
+
+  it("offers each category and its subcategories as filter options", async () => {
+    const { rows } = await ask("filterOptions", {});
+
+    expect(rows.filter(({ kind }) => kind === "category")).toEqual([
+      expect.objectContaining({ value: "cat:refrigerantes", label: "Refrigerantes", receipts: 2 }),
+    ]);
+    expect(rows.find(({ value }) => value === "colas")).toMatchObject({
+      kind: "subcategory",
+      categoryKeys: ["cat:refrigerantes"],
+    });
+  });
 });

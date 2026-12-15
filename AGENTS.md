@@ -460,6 +460,26 @@ Proposal pasted by Arthur; wireframe in his `Downloads/explorar-compras.html`, n
 
 ## Task log
 
+### 2026-12-15 · Claude · Audience: which panelists meet a purchase rule (Arthur, Fábio)
+
+- **Question:** how to target specific panelists, e.g. "women in the Southeast who bought Dove shampoo in the last 3 months".
+- **`brief` extended:**
+  - new params `subcategory`, `limit` and `offset`;
+  - it now also answers `panelistIds` (everyone, for the export) and `rows` (one page, one row per panelist: profile, receipts, lines, spend, last purchase, up to 3 matched descriptions);
+  - `matching` is unchanged;
+  - one line must meet the whole rule: a Dove soap plus another shampoo in the same receipt does not match.
+- **`filterOptions`:** new kinds `category` and `subcategory`. No snapshot rebuild is needed.
+- **Dashboard:** new "Público" screen (`tabs/Audience/`): rule, profile, the named group, the list and a CSV of pids.
+- **Real data:**
+  - Dove: 8 panelists. Dove + xampus: 1 (`900000007`, F, DF, 2026-10-05).
+  - The exact Southeast example gives 0. Women in the Southeast with any shampoo: 3.
+- **Checked:** API tests, both `tsc`, and the screen in the browser with the real snapshot.
+- **Limits:**
+  - the audience is computed on request; the "Consumidores de X" label is not saved on the panelist;
+  - profiles are mock, so the pids cannot receive a real survey yet;
+  - brand is an exact match on the classifier's label, and about 25% of the lines have none;
+  - no minimum purchase frequency.
+
 ### 2026-12-14 · Claude · Classifier prompt trimmed (Arthur)
 
 - **Where the size came from:** the category examples (3.0k characters) and the separate list of every existing subcategory (3.2k) repeated most labels. The readable label also repeated each id.

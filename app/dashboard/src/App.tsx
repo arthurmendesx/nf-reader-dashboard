@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import "./shell.css";
+import { AudienceTab } from "./tabs/Audience";
 import { CatalogTab } from "./tabs/Catalog";
 import { CategoriesTab } from "./tabs/Categories";
 import { ExplorerTab } from "./tabs/Explorer";
@@ -11,6 +12,7 @@ import { SubmissionsTab } from "./tabs/Submissions";
 const TABS = {
   explorer: { label: "Explorador", Component: ExplorerTab },
   categories: { label: "Categorias", Component: CategoriesTab },
+  audience: { label: "Público", Component: AudienceTab },
   submissions: { label: "Envios", Component: SubmissionsTab },
   items: { label: "Itens comprados", Component: ItemsTab },
   products: { label: "Catálogo", Component: CatalogTab },
@@ -20,7 +22,7 @@ const TABS = {
 type TabKey = keyof typeof TABS;
 
 const NAVIGATION: { title: string; tabs: TabKey[] }[] = [
-  { title: "Análise de compras", tabs: ["categories", "explorer"] },
+  { title: "Análise de compras", tabs: ["categories", "explorer", "audience"] },
   { title: "Operação", tabs: ["submissions", "items", "products", "invoices"] },
 ];
 

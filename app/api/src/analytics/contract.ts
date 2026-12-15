@@ -228,11 +228,13 @@ export const QUERY_CONTRACT = {
           "region",
           "gender",
           "brand",
+          "category", // value = its groupKey
+          "subcategory",
         ]),
         value: z.string(),
         label: z.string(),
         receipts: count,
-        categoryKeys: z.array(groupKey), // brand only: the categories it appears in
+        categoryKeys: z.array(groupKey), // brand and subcategory: the categories it appears in
       }),
     ),
   },
@@ -354,14 +356,44 @@ export const QUERY_CONTRACT = {
     }),
   },
 
-  // The audience for a survey: who meets the purchase rule, over the eligible buyers.
+  // The audience for a survey: who meets the purchase rule, over the eligible buyers. One line
+  // must meet the whole rule, so "xampus" + "dove" never matches a Dove soap bought with
+  // another shampoo. Panelist ids are internal.
   brief: {
     params: selection.extend({
       ...focus.shape,
+      subcategory: z.string().trim().min(1).optional(),
       geography: geography.default("store"),
       uf: uf.optional(),
+      limit: z.number().int().min(1).max(500).default(100),
+      offset: z.number().int().min(0).default(0),
     }),
-    response: z.object({ snapshot, base, matching: counts }),
+    response: z.object({
+      snapshot,
+      base,
+      matching: counts,
+      panelistIds: z.array(z.number().int()), // everyone who matches, for the export
+      // One page, one row per panelist, with the purchases that put them in the audience.
+      rows: z.array(
+        z.object({
+          panelistId: z.number().int(),
+          profile: z
+            .object({
+              selGroup: z.enum(SEL_GROUPS).nullable(),
+              ageBand: z.enum(AGE_BANDS).nullable(),
+              gender: z.enum(GENDERS).nullable(),
+              residenceUf: uf.nullable(),
+              mock: z.boolean(),
+            })
+            .nullable(),
+          receipts: count,
+          lines: count,
+          spend: money,
+          lastPurchaseOn: isoDate.nullable(),
+          products: z.array(z.string()), // up to 3 matched descriptions
+        }),
+      ),
+    }),
   },
 } as const;
 
